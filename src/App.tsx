@@ -15,10 +15,12 @@ import {
 import {
   addDiary,
   categories,
+  DEFAULT_BEAR_NAME,
   feedBear,
   initialState,
   loadDemo,
   persistDemo,
+  recommendDemoCategory,
   stageName,
   today,
 } from "./services/demo";
@@ -113,11 +115,13 @@ function App() {
   const [state, setState] = useState<DemoState>(loadDemo);
   const [draft, setDraft] = useState("");
   const [selectedId, setSelectedId] = useState<string>();
-  const [category, setCategory] = useState<Category>("용기");
+  const [category, setCategory] = useState<Category>();
+  const [recommendedCategory, setRecommendedCategory] = useState<Category>();
   const [selectedFood, setSelectedFood] = useState<string>();
   const [lastFood, setLastFood] = useState<Food>();
+  const rewardCategory = lastFood?.category ?? category;
   const [nickname, setNickname] = useState(state.nickname);
-  const [bearName, setBearName] = useState(state.bearName);
+  const bearName = state.bearName.trim() || DEFAULT_BEAR_NAME;
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
@@ -126,6 +130,7 @@ function App() {
   const [familyPick, setFamilyPick] = useState("");
   const [authPreview, setAuthPreview] = useState(false);
   const contentRef = useRef<HTMLElement>(null);
+  const bearNameInputRef = useRef<HTMLInputElement>(null);
   const selectedDiary =
     state.diaries.find((item) => item.id === selectedId) ?? state.diaries[0];
   const memoryDiaries = state.memoryAllowed
@@ -135,7 +140,16 @@ function App() {
   const availableFood =
     state.food.find((item) => item.id === selectedFood) ?? state.food[0];
   const screen = screens.find((item) => item.id === page);
-  const title = screen?.title ?? (page === 39 ? "로그인" : "회원가입");
+  const title = page === 4 ? "내 별명" : screen?.title ?? (page === 39 ? "로그인" : "회원가입");
+  const subtitle = page === 18
+    ? "소중한 경험을 " + bearName + "에게"
+    : page === 22
+      ? bearName + "의 기억"
+      : page === 10
+        ? "일기 키워드를 살펴본 데모 추천"
+        : page === 13 && selectedDiary
+          ? selectedDiary.date + " · " + selectedDiary.category + "의 하루"
+          : screen?.subtitle;
   const patch = (values: Partial<DemoState>) =>
     setState((previous) => ({ ...previous, ...values }));
 
@@ -151,7 +165,17 @@ function App() {
     window.addEventListener("hashchange", handle);
     return () => window.removeEventListener("hashchange", handle);
   }, []);
+  useEffect(() => {
+    if (page === 7) setMonth(new Date());
+  }, [page]);
+
   function go(next: number) {
+    if (page === 5 && next === 6) {
+      const enteredName = (bearNameInputRef.current?.value ?? state.bearName).trim() || DEFAULT_BEAR_NAME;
+      const nextState = { ...state, bearName: enteredName };
+      setState(nextState);
+      persistDemo(nextState);
+    }
     setError("");
     setPage(next);
     location.hash = "/" + routes[next - 1];
@@ -170,7 +194,8 @@ function App() {
   function newDiary() {
     setDraft("");
     setSelectedId(undefined);
-    setCategory("용기");
+    setCategory(undefined);
+    setRecommendedCategory(undefined);
     go(8);
   }
   function openDiary(diary: Diary) {
@@ -184,6 +209,10 @@ function App() {
       setError("일기를 먼저 작성해 주세요.");
       return;
     }
+    if (!category) {
+      setError("경험 카테고리를 선택해 주세요.");
+      return;
+    }
     const result = addDiary(state, draft.trim(), category);
     setState(result.state);
     setSelectedId(result.diary.id);
@@ -191,7 +220,7 @@ function App() {
     go(result.rewarded ? 12 : 37);
   }
   function updateDiary() {
-    if (!selectedDiary || !draft.trim()) {
+    if (!selectedDiary || !draft.trim() || !category) {
       setError("수정할 일기 내용을 입력해 주세요.");
       return;
     }
@@ -216,9 +245,18 @@ function App() {
   }
   function reset() {
     setState({ ...initialState });
+    persistDemo(initialState);
     setDraft("");
+    setEmail("");
+    setPassword("");
+    setRecommendedCategory(undefined);
+    setMemoryIndex(0);
+    setFamilyPick("");
+    setMonth(new Date());
     setSelectedId(undefined);
-    setBearName("몽실이");
+    setCategory(undefined);
+    setLastFood(undefined);
+    setSelectedFood(undefined);
     setNickname("");
     setAuthPreview(false);
     go(1);
@@ -280,7 +318,7 @@ function App() {
       <Card
         title={
           "오늘의 경험 · " +
-          (editable ? category : (selectedDiary?.category ?? category))
+          ((editable ? category : (selectedDiary?.category ?? category)) ?? "선택 전")
         }
       >
         {editable
@@ -432,7 +470,7 @@ function App() {
   function renderPage(): ReactNode {
     switch (page) {
       case 1:
-        return <WelcomeScreen onStart={() => go(2)} onLogin={() => go(39)} />;
+        return <WelcomeScreen onStart={() => go(39)} onLogin={() => go(39)} />;
       case 2:
         return (
           <>
@@ -466,18 +504,26 @@ function App() {
         return (
           <>
             {art()}
-            <Card title={page === 4 ? "별명" : "곰 이름"}>
+            <Card title={page === 4 ? "내 별명" : "곰 이름"}>
               <input
+                key={page}
+                ref={page === 5 ? bearNameInputRef : undefined}
                 className="field"
                 aria-label={page === 4 ? "별명" : "곰 이름"}
-                value={page === 4 ? nickname : bearName}
+                placeholder={page === 4 ? "예: 해솔" : "예: 곰순이"}
+                value={page === 4 ? nickname : state.bearName}
                 onChange={(e) =>
                   page === 4
                     ? setNickname(e.target.value)
-                    : setBearName(e.target.value)
+                    : patch({ bearName: e.target.value })
                 }
                 maxLength={20}
               />
+              <span className="card-copy">
+                {page === 4
+                  ? "사용자 이름이에요. 곰 이름은 다음 화면에서 정해요."
+                  : "홈에 표시될 곰 이름이에요. 비워두면 몽실이로 시작해요."}
+              </span>
             </Card>
             {cards(1)}
             <Button
@@ -486,12 +532,11 @@ function App() {
                   patch({ nickname: nickname.trim() });
                   go(5);
                 } else {
-                  patch({ bearName: bearName.trim() || "몽실이" });
                   go(6);
                 }
               }}
             >
-              {page === 4 ? "다음" : (bearName || "몽실이") + "와 시작하기"}
+              {page === 4 ? "다음" : state.bearName.trim() ? bearName + "와 시작하기" : "몽실이로 시작하기"}
             </Button>
           </>
         );
@@ -499,7 +544,7 @@ function App() {
         return (
           <>
             <div className="hero-label">
-              <span>🌱 {state.bearName}의 하루</span>
+              <span>🌱 {bearName}의 하루</span>
               <button
                 className="balance"
                 aria-label="먹이 가방"
@@ -510,8 +555,8 @@ function App() {
               </button>
             </div>
             <Art kind={state.growth >= 21 ? "human" : "bear"} height={291} />
-            <Card title={state.bearName + " · " + stageName(state.growth)}>
-              내가 쓴 하루가 {state.bearName}의 기억이 돼요.
+            <Card title={bearName + " · " + stageName(state.growth)}>
+              내가 쓴 하루가 {bearName}의 기억이 돼요.
             </Card>
             <Growth value={state.growth} onClick={() => go(19)} />
             <div className="row">
@@ -530,7 +575,12 @@ function App() {
             <Card title="보상 안내">하루 첫 일기만 마늘/쑥 1개 지급</Card>
             <Button
               disabled={!draft.trim()}
-              onClick={() => go(state.aiAllowed ? 9 : 11)}
+              onClick={() => {
+                const recommendation = state.aiAllowed ? recommendDemoCategory(draft) : undefined;
+                setRecommendedCategory(recommendation);
+                setCategory(recommendation);
+                go(state.aiAllowed ? 9 : 11);
+              }}
             >
               {state.aiAllowed ? "AI로 분석하기" : "카테고리 선택"}
             </Button>
@@ -542,7 +592,6 @@ function App() {
             {art()}
             <div className="loading" />
             {cards()}
-            {categoryChoices()}
             <div className="notice">
               UI 데모용 추천 화면입니다. 실제 AI 연동은 준비 중이에요.
             </div>
@@ -555,17 +604,17 @@ function App() {
           <>
             <Card
               green
-              title={
-                page === 10
-                  ? "추천 · " + category
-                  : "내가 선택한 경험 · " + category
-              }
+              title={category
+                ? (page === 10 && category === recommendedCategory ? "데모 추천 · " : "내가 선택한 경험 · ") + category
+                : "오늘의 경험을 선택해 주세요"}
             >
-              오늘의 경험을 고르고 기록해요.
+              {page === 10
+                ? "일기 키워드로 추천한 예시예요. 판단하기 어려운 일기는 기본 예시를 보여 줘요. 직접 변경할 수 있어요."
+                : "오늘의 경험을 고르고 기록해요."}
             </Card>
             {categoryChoices()}
             {cards(1)}
-            <Button onClick={saveDiary}>{category}로 확정하기</Button>
+            <Button disabled={!category} onClick={saveDiary}>{category ? category + "로 확정하기" : "카테고리 선택 후 확정"}</Button>
             {page === 10 && button("카테고리 변경", 11, true)}
           </>
         );
@@ -574,7 +623,8 @@ function App() {
         return (
           <>
             <div className="reward">
-              <Stamp category={lastFood?.category ?? category} size={55} />
+              {lastFood && <FoodIcon kind={lastFood.kind} />}
+              {rewardCategory && <Stamp category={rewardCategory} size={40} />}
               <strong>
                 {lastFood
                   ? lastFood.category + " " + lastFood.kind + " · 1개"
@@ -626,7 +676,7 @@ function App() {
           <>
             {diaryText(true)}
             {categoryChoices()}
-            <Button disabled={!draft.trim()} onClick={updateDiary}>
+            <Button disabled={!draft.trim() || !category} onClick={updateDiary}>
               수정 완료
             </Button>
             {button("취소", 13, true)}
@@ -684,13 +734,13 @@ function App() {
         return (
           <>
             {art()}
-            <Card title={state.bearName + " · 인간으로 성장했어요!"}>
+            <Card title={bearName + " · 인간으로 성장했어요!"}>
               21개의 경험이 모여 태어난 친구예요.
             </Card>
             <Card title="나의 경험">
               내 일기에서 배우고 기억한 순간들이 모였어요.
             </Card>
-            {button(screen!.action!, defaultNext[page])}
+            {button(page === 20 ? bearName + " 만나기" : screen!.action!, defaultNext[page])}
             {page === 21 && button("새로운 알 받기", 25, true)}
           </>
         );
@@ -698,7 +748,7 @@ function App() {
         return (
           <>
             {art()}
-            <Card title={state.bearName + "이가 들려주는 이야기"}>
+            <Card title={bearName + "의 이야기"}>
               {memory
                 ? "기억 원본: " + memory.content
                 : "아직 회상에 사용할 일기가 없어요."}
@@ -759,7 +809,6 @@ function App() {
               onClick={() => {
                 if (page === 26) {
                   patch({ growth: 0, bearName: "두리" });
-                  setBearName("두리");
                   go(6);
                 } else go(26);
               }}
@@ -936,6 +985,7 @@ function App() {
       case 40:
         return (
           <AuthForm
+            key={page}
             signup={page === 40}
             demo
             email={email}
@@ -946,9 +996,13 @@ function App() {
               event.preventDefault();
               setPassword("");
               setAuthPreview(true);
-              go(page === 40 ? 3 : 6);
+              go(page === 40 ? 2 : 6);
             }}
-            onSignup={() => go(40)}
+            onSignup={() => {
+              setEmail("");
+              setPassword("");
+              go(40);
+            }}
           />
         );
       default:
@@ -1000,7 +1054,7 @@ function App() {
           </button>
         </header>}
         <section className={authPage ? "content auth-content" : "content"} tabIndex={-1} ref={contentRef}>
-          {!authPage && page !== 6 && <Heading title={title} subtitle={screen?.subtitle} />}
+          {!authPage && page !== 6 && <Heading title={title} subtitle={subtitle} />}
           {renderPage()}
           {error && (
             <div role="alert" className="notice">
@@ -1056,15 +1110,21 @@ function App() {
                   category: "용기",
                   memoryAllowed: true,
                 };
-                setState({
-                  ...initialState,
+                setState((previous) => ({
+                  ...previous,
+                  bearName: previous.bearName.trim() || DEFAULT_BEAR_NAME,
                   growth: 20,
+                  characters: [],
+                  family: [],
                   diaries: [item],
                   food: [
                     { id: crypto.randomUUID(), kind: "마늘", category: "용기" },
                   ],
                   rewardedDates: [today()],
-                });
+                }));
+                setLastFood(undefined);
+                setSelectedFood(undefined);
+                setSelectedId(undefined);
                 go(6);
               }}
             >

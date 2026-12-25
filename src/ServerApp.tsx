@@ -250,18 +250,23 @@ export default function ServerApp() {
   function renderPage(): ReactNode {
     switch (page) {
       case "intro":
-        return <WelcomeScreen busy={busy} onStart={() => navigate("signup")} onLogin={() => navigate("login")} />;
+        return <WelcomeScreen busy={busy} onStart={() => navigate("login")} onLogin={() => navigate("login")} />;
       case "login":
       case "signup":
         return (
           <AuthForm
+            key={page}
             signup={page === "signup"}
             email={email}
             password={password}
             onEmailChange={setEmail}
             onPasswordChange={setPassword}
             onSubmit={submitAuth}
-            onSignup={() => navigate("signup")}
+            onSignup={() => {
+              setEmail("");
+              setPassword("");
+              navigate("signup");
+            }}
             busy={busy}
           />
         );

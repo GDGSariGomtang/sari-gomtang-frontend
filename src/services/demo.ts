@@ -3,6 +3,25 @@
 export const categories = ["햇살", "달빛", "지혜", "용기", "사랑"] as const;
 export type Category = (typeof categories)[number];
 export type FoodKind = "마늘" | "쑥";
+
+const demoKeywords: Record<Category, string[]> = {
+  햇살: ["행복", "즐거", "기쁨", "웃", "산책", "기분 좋", "뿌듯", "신났", "맛있", "재밌", "좋았", "기뻤"],
+  달빛: ["속상", "슬펐", "슬프", "힘들", "우울", "스트레스", "피곤", "실패", "짜증", "울었", "화났", "걱정", "아쉬", "외로", "지쳤"],
+  지혜: ["공부", "배웠", "배우", "독서", "책", "시험", "학습", "복습", "수업", "강의", "알게"],
+  용기: ["도전", "발표", "극복", "처음", "용기", "포기하지", "해냈"],
+  사랑: ["사랑", "감사", "친구", "가족", "도와", "배려", "선물", "고마", "함께", "같이", "부모님", "동료"],
+};
+
+// Local preview: highest keyword score, stable category order on ties, sample 햇살 with no matches.
+export function recommendDemoCategory(content: string): Category {
+  const scores = categories.map((category) => ({
+    category,
+    score: demoKeywords[category].filter((keyword) => content.includes(keyword)).length,
+  }));
+  const highest = Math.max(...scores.map(({ score }) => score));
+  return scores.find(({ score }) => score === highest)?.category ?? "햇살";
+}
+
 export type Diary = {
   id: string;
   date: string;
@@ -34,9 +53,10 @@ export const today = () => {
   ].join("-");
 };
 const key = "harugom-ui-preview-v1";
+export const DEFAULT_BEAR_NAME = "몽실이";
 export const initialState: DemoState = {
   nickname: "",
-  bearName: "몽실이",
+  bearName: "",
   growth: 0,
   diaries: [],
   food: [],
@@ -108,7 +128,7 @@ export function feedBear(state: DemoState, id: string): DemoState {
       growth === 21
         ? [
             ...state.characters,
-            { id: crypto.randomUUID(), name: state.bearName, category },
+            { id: crypto.randomUUID(), name: state.bearName.trim() || DEFAULT_BEAR_NAME, category },
           ]
         : state.characters,
   };
