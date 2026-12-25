@@ -656,3 +656,27 @@ textarea.field {
 .auth-actions .cta {
   min-height: 45px;
 }
+
+.auth-field-error {
+  color: #9d3932;
+  font-size: 12px;
+  line-height: 1.5;
+  margin: 5px 0 4px;
+  width: 100%;
+  overflow-wrap: anywhere;
+}
+.auth-fields .field[aria-invalid="true"] {
+  border-color: #9d3932;
+}
+.auth-fields .auth-field-error + .field-label {
+  margin-top: 7px;
+}
+.auth-fields .field {
+  min-width: 0;
+}
+.notice,
+.hero-label > span,
+.info-card strong {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
