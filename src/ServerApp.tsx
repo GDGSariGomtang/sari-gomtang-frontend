@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { FormEvent, ReactNode } from "react";
 import { Art, Button, Card, FoodIcon, Growth, Heading, Stamp } from "./components/UI";
-import { screens } from "./screens";
+import { AuthForm, WelcomeScreen } from "./components/AuthUI";
 import { ApiError } from "./services/api";
 import { categoryLabels, foodLabel, hasSession, seoulToday, server, stageLabels } from "./services/server";
 import type { Bear, Profile, Reward, ServerCategory, ServerDiary } from "./services/server";
@@ -250,28 +250,21 @@ export default function ServerApp() {
   function renderPage(): ReactNode {
     switch (page) {
       case "intro":
-        return <>
-          <Art height={292} />
-          {screens[0].cards.map(([title, copy]) => <Card key={title} title={title}>{copy}</Card>)}
-          {action("시작하기", "signup")}{action("이미 계정이 있어요", "login", true)}
-        </>;
+        return <WelcomeScreen busy={busy} onStart={() => navigate("signup")} onLogin={() => navigate("login")} />;
       case "login":
       case "signup":
-        return <>
-          <Art height={205} />
-          <form className="info-card" onSubmit={submitAuth}>
-            <label htmlFor="email" className="field-label">이메일</label>
-            <input id="email" className="field" type="email" maxLength={254} value={email} disabled={busy}
-              autoComplete="email" onChange={(e) => setEmail(e.target.value)} required />
-            <label htmlFor="password" className="field-label">비밀번호</label>
-            <input id="password" className="field" type="password" value={password} disabled={busy}
-              autoComplete={page === "signup" ? "new-password" : "current-password"}
-              onChange={(e) => setPassword(e.target.value)} required maxLength={256} />
-            {page === "signup" && <span className="card-copy">이메일과 다른 15~128자 비밀번호</span>}
-            <button className="cta" type="submit" disabled={busy}>{page === "signup" ? "회원가입" : "로그인"}</button>
-          </form>
-          {action(page === "signup" ? "로그인" : "회원가입", page === "signup" ? "login" : "signup", true)}
-        </>;
+        return (
+          <AuthForm
+            signup={page === "signup"}
+            email={email}
+            password={password}
+            onEmailChange={setEmail}
+            onPasswordChange={setPassword}
+            onSubmit={submitAuth}
+            onSignup={() => navigate("signup")}
+            busy={busy}
+          />
+        );
       case "home":
         return <>
           <div className="hero-label"><span>🌱 우리 곰의 하루</span>
@@ -393,18 +386,20 @@ export default function ServerApp() {
   }
 
   const loggedIn = hasSession();
+  const authPage = page === "intro" || page === "login" || page === "signup";
   return <div className="workspace">
-    <main className="phone" aria-label="하루곰">
+    <main className={`phone${authPage ? " auth-phone" : ""}${page === "intro" ? " welcome-phone" : ""}`} aria-label="하루곰">
       <div className="status"><span>{new Date().toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit", hour12: false })}</span><span>●●● 100%</span></div>
-      <header className="sign">🌱 사람 만드는 중 {loggedIn && <button disabled={busy} className="settings" aria-label="설정" onClick={() => navigate("settings")}>♧</button>}</header>
-      <section className="content">
-        {page !== "home" && <Heading title={pageTitles[page]} />}
+      {!authPage && <header className="sign">🌱 사람 만드는 중 {loggedIn && <button disabled={busy} className="settings" aria-label="설정" onClick={() => navigate("settings")}>♧</button>}</header>}
+      <section className={authPage ? "content auth-content" : "content"}>
+        {!authPage && page !== "home" && <Heading title={pageTitles[page]} />}
+        {authPage && renderPage()}
         {busy && <div className="notice" role="status">불러오는 중…</div>}
         {error && <div className="notice" role="alert">{error}</div>}
         {message && <div className="notice" role="status">{message}</div>}
-        {renderPage()}
+        {!authPage && renderPage()}
       </section>
-      {loggedIn && <nav className="navigation" aria-label="하단 메뉴">
+      {loggedIn && !authPage && <nav className="navigation" aria-label="하단 메뉴">
         {([["⌂", "우리 곰", "home"], ["▤", "일기장", "diaries"], ["▣", "도감", "collection"], ["♧", "설정", "settings"]] as const).map(([icon, label, target]) =>
           <button key={target} disabled={busy} className={page === target ? "active" : ""} onClick={() => navigate(target)}><span>{icon}</span>{label}</button>)}
       </nav>}

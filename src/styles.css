@@ -572,3 +572,87 @@ textarea.field {
 .preview details .cta {
   margin-top: 8px;
 }
+
+/* Welcome and authentication screens (Figma 01, 39, 40). */
+.welcome-phone {
+  background: #c6a57e;
+}
+.auth-phone .status span:last-child {
+  font-size: 10px;
+}
+.auth-content {
+  min-height: 0;
+  flex: none;
+}
+.auth-layout {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 60px;
+  width: 100%;
+}
+.auth-layout .heading {
+  width: 100%;
+  padding: 0;
+}
+.auth-layout .heading h1 {
+  font-size: 23px;
+  line-height: 35px;
+  letter-spacing: normal;
+}
+.welcome-layout {
+  padding-top: 60px;
+  gap: 120px;
+}
+.welcome-layout .heading h1 {
+  font-size: 28px;
+  line-height: 42px;
+  color: var(--card);
+}
+.welcome-layout .heading p {
+  font-size: 16px;
+  line-height: 24px;
+  margin: 4px 0 0;
+  color: var(--card);
+}
+.auth-paw {
+  display: block;
+  width: 130px;
+  height: 128px;
+  flex: none;
+}
+.auth-form {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 60px;
+  width: 100%;
+}
+.auth-fields {
+  width: calc(100% - 16px);
+  min-height: 179px;
+  margin: 4px 8px 0;
+  padding: 13px 14px 4px;
+  gap: 0;
+}
+.auth-fields .field-label {
+  line-height: 20px;
+  margin: 0 0 13px;
+}
+.auth-fields .field + .field-label {
+  margin-top: 7px;
+}
+.auth-fields .field {
+  margin: 0;
+  height: 43px;
+  padding: 10px 12px;
+}
+.auth-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+}
+.auth-actions .cta {
+  min-height: 45px;
+}

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { screens } from "./screens";
+import { AuthForm, WelcomeScreen } from "./components/AuthUI";
 import {
   Art,
   Button,
@@ -431,13 +432,13 @@ function App() {
   function renderPage(): ReactNode {
     switch (page) {
       case 1:
+        return <WelcomeScreen onStart={() => go(2)} onLogin={() => go(39)} />;
       case 2:
         return (
           <>
             {art()}
             {cards()}
             {button(screen!.action!, defaultNext[page])}
-            {page === 1 && button("이미 계정이 있어요", 39, true)}
           </>
         );
       case 3:
@@ -934,54 +935,21 @@ function App() {
       case 39:
       case 40:
         return (
-          <>
-            <Art kind="bear" height={205} />
-            <div className="notice">
-              인증 UI 데모 · 서버 연동 전입니다. 실제 비밀번호는 입력하지
-              마세요.
-            </div>
-            <form
-              className="info-card"
-              onSubmit={(event) => {
-                event.preventDefault();
-                setPassword("");
-                setAuthPreview(true);
-                go(page === 40 ? 3 : 6);
-              }}
-            >
-              <label className="field-label" htmlFor="email">
-                이메일
-              </label>
-              <input
-                id="email"
-                className="field"
-                type="email"
-                placeholder="demo@example.com"
-                value={email}
-                onChange={(event) => setEmail(event.target.value)}
-                required
-              />
-              <label className="field-label" htmlFor="password">
-                비밀번호
-              </label>
-              <input
-                id="password"
-                className="field"
-                type="password"
-                placeholder="테스트용 비밀번호"
-                value={password}
-                onChange={(event) => setPassword(event.target.value)}
-                required
-                minLength={4}
-              />
-              <button className="cta" type="submit">
-                {page === 39 ? "로그인 화면 체험" : "회원가입 화면 체험"}
-              </button>
-            </form>
-            <Button secondary onClick={() => go(page === 39 ? 40 : 39)}>
-              {page === 39 ? "회원가입" : "로그인"}
-            </Button>
-          </>
+          <AuthForm
+            signup={page === 40}
+            demo
+            email={email}
+            password={password}
+            onEmailChange={setEmail}
+            onPasswordChange={setPassword}
+            onSubmit={(event) => {
+              event.preventDefault();
+              setPassword("");
+              setAuthPreview(true);
+              go(page === 40 ? 3 : 6);
+            }}
+            onSignup={() => go(40)}
+          />
         );
       default:
         return button("홈으로", 6);
@@ -1001,9 +969,10 @@ function App() {
         : page >= 28 && page <= 32
           ? 28
           : 6;
+  const authPage = page === 1 || page === 39 || page === 40;
   return (
     <div className="workspace">
-      <main className="phone" aria-label="하루곰">
+      <main className={`phone${authPage ? " auth-phone" : ""}${page === 1 ? " welcome-phone" : ""}`} aria-label="하루곰">
         <div className="status">
           <span>
             {new Date().toLocaleTimeString("ko-KR", {
@@ -1014,7 +983,7 @@ function App() {
           </span>
           <span>●●● 100%</span>
         </div>
-        <header className="sign">
+        {!authPage && <header className="sign">
           {page !== 1 && (
             <button
               className="back"
@@ -1029,9 +998,9 @@ function App() {
           <button className="settings" aria-label="설정" onClick={() => go(33)}>
             ♧
           </button>
-        </header>
-        <section className="content" tabIndex={-1} ref={contentRef}>
-          {page !== 6 && <Heading title={title} subtitle={screen?.subtitle} />}
+        </header>}
+        <section className={authPage ? "content auth-content" : "content"} tabIndex={-1} ref={contentRef}>
+          {!authPage && page !== 6 && <Heading title={title} subtitle={screen?.subtitle} />}
           {renderPage()}
           {error && (
             <div role="alert" className="notice">
@@ -1039,7 +1008,7 @@ function App() {
             </div>
           )}
         </section>
-        <nav className="navigation" aria-label="하단 메뉴">
+        {!authPage && <nav className="navigation" aria-label="하단 메뉴">
           {nav.map((item) => (
             <button
               key={item.id}
@@ -1050,14 +1019,14 @@ function App() {
               {item.label}
             </button>
           ))}
-        </nav>
+        </nav>}
       </main>
       {import.meta.env.DEV && (
         <aside className="preview">
           <h2>하루곰 · UI 미리보기</h2>
           <p>
             로컬 데이터만 사용하는 개발용 화면입니다. 피그마 화면 38개와 인증 UI
-            2개를 확인할 수 있어요.
+            2개를 확인할 수 있어요. 인증 화면에서는 테스트용 정보만 입력해 주세요.
           </p>
           <label htmlFor="screen-select">화면 바로가기</label>
           <select
