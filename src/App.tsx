@@ -1,0 +1,1116 @@
+import { useEffect, useRef, useState } from "react";
+import type { ReactNode } from "react";
+import { screens } from "./screens";
+import {
+  Art,
+  Button,
+  Card,
+  Check,
+  FoodIcon,
+  Growth,
+  Heading,
+  Stamp,
+} from "./components/UI";
+import {
+  addDiary,
+  categories,
+  feedBear,
+  initialState,
+  loadDemo,
+  persistDemo,
+  stageName,
+  today,
+} from "./services/demo";
+import type { Category, DemoState, Diary, Food } from "./services/demo";
+
+const routes = [
+  "intro",
+  "intro/about",
+  "intro/consent",
+  "intro/nickname",
+  "intro/bear-name",
+  "home",
+  "diaries",
+  "diaries/new",
+  "diaries/analyzing",
+  "diaries/recommendation",
+  "diaries/category",
+  "diaries/saved",
+  "diaries/detail",
+  "diaries/edit",
+  "diaries/delete",
+  "rewards",
+  "food",
+  "food/feed",
+  "growth",
+  "evolution",
+  "human",
+  "memory",
+  "memory/diary",
+  "memory/settings",
+  "egg",
+  "egg/hatch",
+  "collection",
+  "family",
+  "family/register",
+  "family/place",
+  "family/egg",
+  "family/decor",
+  "settings",
+  "settings/notifications",
+  "settings/privacy",
+  "diaries/analysis-error",
+  "rewards/already-received",
+  "diaries/empty",
+  "login",
+  "signup",
+];
+const authScreens = [
+  { id: 39, title: "로그인" },
+  { id: 40, title: "회원가입" },
+];
+const defaultNext: Record<number, number> = {
+  1: 2,
+  2: 3,
+  3: 4,
+  4: 5,
+  5: 6,
+  12: 16,
+  16: 17,
+  20: 21,
+  21: 22,
+  23: 22,
+  24: 22,
+  25: 26,
+  27: 28,
+  29: 30,
+  30: 28,
+  31: 26,
+  32: 28,
+  33: 6,
+  34: 33,
+  35: 33,
+  36: 11,
+  37: 7,
+  38: 8,
+};
+function currentPage() {
+  const path = location.hash.replace(/^#\/?/, "");
+  const index = routes.indexOf(path);
+  return index < 0 ? 1 : index + 1;
+}
+function dateLabel(date = today()) {
+  return new Date(date + "T12:00:00").toLocaleDateString("ko-KR", {
+    year: "numeric",
+    month: "long",
+    day: "numeric",
+    weekday: "long",
+  });
+}
+function App() {
+  const [page, setPage] = useState(currentPage);
+  const [state, setState] = useState<DemoState>(loadDemo);
+  const [draft, setDraft] = useState("");
+  const [selectedId, setSelectedId] = useState<string>();
+  const [category, setCategory] = useState<Category>("용기");
+  const [selectedFood, setSelectedFood] = useState<string>();
+  const [lastFood, setLastFood] = useState<Food>();
+  const [nickname, setNickname] = useState(state.nickname);
+  const [bearName, setBearName] = useState(state.bearName);
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [error, setError] = useState("");
+  const [month, setMonth] = useState(() => new Date());
+  const [memoryIndex, setMemoryIndex] = useState(0);
+  const [familyPick, setFamilyPick] = useState("");
+  const [authPreview, setAuthPreview] = useState(false);
+  const contentRef = useRef<HTMLElement>(null);
+  const selectedDiary =
+    state.diaries.find((item) => item.id === selectedId) ?? state.diaries[0];
+  const memoryDiaries = state.memoryAllowed
+    ? state.diaries.filter((item) => item.memoryAllowed)
+    : [];
+  const memory = memoryDiaries[memoryIndex % Math.max(memoryDiaries.length, 1)];
+  const availableFood =
+    state.food.find((item) => item.id === selectedFood) ?? state.food[0];
+  const screen = screens.find((item) => item.id === page);
+  const title = screen?.title ?? (page === 39 ? "로그인" : "회원가입");
+  const patch = (values: Partial<DemoState>) =>
+    setState((previous) => ({ ...previous, ...values }));
+
+  useEffect(() => {
+    persistDemo(state);
+  }, [state]);
+  useEffect(() => {
+    const handle = () => {
+      setPage(currentPage());
+      setError("");
+      window.scrollTo(0, 0);
+    };
+    window.addEventListener("hashchange", handle);
+    return () => window.removeEventListener("hashchange", handle);
+  }, []);
+  function go(next: number) {
+    setError("");
+    setPage(next);
+    location.hash = "/" + routes[next - 1];
+    window.scrollTo(0, 0);
+    contentRef.current?.focus({ preventScroll: true });
+  }
+  useEffect(() => {
+    if (page !== 9) return;
+    // Real AI classification must be requested from the backend here.
+    const timeout = window.setTimeout(() => {
+      location.hash = "/diaries/recommendation";
+    }, 900);
+    return () => window.clearTimeout(timeout);
+  }, [page]);
+
+  function newDiary() {
+    setDraft("");
+    setSelectedId(undefined);
+    setCategory("용기");
+    go(8);
+  }
+  function openDiary(diary: Diary) {
+    setSelectedId(diary.id);
+    setDraft(diary.content);
+    setCategory(diary.category);
+    go(13);
+  }
+  function saveDiary() {
+    if (!draft.trim()) {
+      setError("일기를 먼저 작성해 주세요.");
+      return;
+    }
+    const result = addDiary(state, draft.trim(), category);
+    setState(result.state);
+    setSelectedId(result.diary.id);
+    setLastFood(result.rewarded ? result.food : undefined);
+    go(result.rewarded ? 12 : 37);
+  }
+  function updateDiary() {
+    if (!selectedDiary || !draft.trim()) {
+      setError("수정할 일기 내용을 입력해 주세요.");
+      return;
+    }
+    patch({
+      diaries: state.diaries.map((item) =>
+        item.id === selectedDiary.id
+          ? { ...item, content: draft.trim(), category }
+          : item,
+      ),
+    });
+    go(13);
+  }
+  function feed() {
+    if (!availableFood) {
+      setError("먹이가 없어요. 일기를 작성해 먹이를 얻어 보세요.");
+      return;
+    }
+    const updated = feedBear(state, availableFood.id);
+    setState(updated);
+    setSelectedFood(undefined);
+    go(updated.growth === 21 ? 20 : 19);
+  }
+  function reset() {
+    setState({ ...initialState });
+    setDraft("");
+    setSelectedId(undefined);
+    setBearName("몽실이");
+    setNickname("");
+    setAuthPreview(false);
+    go(1);
+  }
+  const button = (label: ReactNode, next: number, secondary = false) => (
+    <Button secondary={secondary} onClick={() => go(next)}>
+      {label}
+    </Button>
+  );
+  const cards = (start = 0) =>
+    screen?.cards.slice(start).map(([heading, description], index) => (
+      <Card key={index} title={heading}>
+        {description}
+      </Card>
+    ));
+  const art = () =>
+    screen?.art && <Art kind={screen.art.kind} height={screen.art.height} />;
+  const categoryChoices = () => (
+    <div className="stamp-list" role="group" aria-label="경험 카테고리">
+      {categories.map((item) => (
+        <button
+          key={item}
+          className={"stamp-choice " + (item === category ? "selected" : "")}
+          aria-pressed={item === category}
+          onClick={() => setCategory(item)}
+        >
+          <Stamp category={item} size={52} />
+          {item}
+        </button>
+      ))}
+    </div>
+  );
+  const diaryText = (editable: boolean) => (
+    <>
+      <div className="date">
+        {dateLabel(editable && page === 8 ? today() : selectedDiary?.date)}
+      </div>
+      <section className="info-card">
+        <label className="field-label" htmlFor="diary-input">
+          오늘은 어떤 하루였나요?
+        </label>
+        {editable ? (
+          <textarea
+            id="diary-input"
+            className="field"
+            placeholder="오늘 있었던 일을 적어 보세요."
+            value={draft}
+            onChange={(event) => setDraft(event.target.value)}
+          />
+        ) : (
+          <div className="diary-body">
+            {selectedDiary?.content || "아직 작성된 일기가 없어요."}
+          </div>
+        )}
+        <span className="card-copy">
+          오늘을 기록하는 동안만큼은 솔직해도 괜찮아요.
+        </span>
+      </section>
+      <Card
+        title={
+          "오늘의 경험 · " +
+          (editable ? category : (selectedDiary?.category ?? category))
+        }
+      >
+        {editable
+          ? "내가 선택한 오늘의 경험을 기록해요."
+          : "나의 하루에 남긴 경험 도장"}
+      </Card>
+    </>
+  );
+  function renderCalendar() {
+    const year = month.getFullYear(),
+      m = month.getMonth();
+    const first = new Date(year, m, 1).getDay(),
+      count = new Date(year, m + 1, 0).getDate();
+    return (
+      <>
+        <div className="calendar">
+          <div className="calendar-head">
+            <button
+              aria-label="이전 달"
+              onClick={() => setMonth(new Date(year, m - 1, 1))}
+            >
+              ‹
+            </button>
+            <strong>
+              {year}년 {m + 1}월
+            </strong>
+            <button
+              aria-label="다음 달"
+              onClick={() => setMonth(new Date(year, m + 1, 1))}
+            >
+              ›
+            </button>
+          </div>
+          <div className="calendar-grid">
+            {["일", "월", "화", "수", "목", "금", "토"].map((day) => (
+              <span key={day} className="weekday">
+                {day}
+              </span>
+            ))}
+            {Array.from({ length: first }, (_, index) => (
+              <span key={"blank" + index} />
+            ))}
+            {Array.from({ length: count }, (_, index) => {
+              const day = index + 1,
+                date = [
+                  year,
+                  String(m + 1).padStart(2, "0"),
+                  String(day).padStart(2, "0"),
+                ].join("-");
+              const diary = state.diaries.find((item) => item.date === date);
+              return (
+                <button
+                  key={day}
+                  className={
+                    "day " +
+                    (diary ? "recorded " : "") +
+                    (date === today() ? "today" : "")
+                  }
+                  aria-label={date}
+                  onClick={() => (diary ? openDiary(diary) : go(38))}
+                >
+                  {day}
+                  {diary && <Stamp category={diary.category} size={23} />}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+        {state.diaries.length ? (
+          state.diaries
+            .filter((item) =>
+              item.date.startsWith(year + "-" + String(m + 1).padStart(2, "0")),
+            )
+            .map((item) => (
+              <Card
+                key={item.id}
+                title={item.date + " · " + item.category + "의 하루"}
+                onClick={() => openDiary(item)}
+              >
+                {item.content.slice(0, 70)}
+              </Card>
+            ))
+        ) : (
+          <Card title="아직 일기가 없어요" onClick={() => go(38)}>
+            첫 번째 하루를 적어 볼까요?
+          </Card>
+        )}
+        <Button onClick={newDiary}>일기 쓰기</Button>
+      </>
+    );
+  }
+  function renderFood() {
+    return (
+      <>
+        {art()}
+        <div className="food-row">
+          {(["마늘", "쑥"] as const).map((kind) => {
+            const food = state.food.find((item) => item.kind === kind);
+            const count = state.food.filter(
+              (item) => item.kind === kind,
+            ).length;
+            return (
+              <button
+                key={kind}
+                className={
+                  "food-choice " +
+                  (availableFood?.kind === kind ? "selected" : "")
+                }
+                disabled={!count}
+                onClick={() => setSelectedFood(food?.id)}
+              >
+                <FoodIcon kind={kind} />
+                {kind} ×{count}
+              </button>
+            );
+          })}
+        </div>
+        <Card
+          green
+          title={
+            availableFood
+              ? availableFood.category + " " + availableFood.kind + " 선택"
+              : "보유한 먹이가 없어요"
+          }
+        >
+          {availableFood
+            ? "먹이면 성장 +1 · 해당 경험 성향 +1"
+            : "일기를 써서 작은 선물을 받아 보세요."}
+        </Card>
+        <Growth value={state.growth} />
+        <Button
+          disabled={!availableFood || state.growth >= 21}
+          onClick={() => (page === 17 ? go(18) : feed())}
+        >
+          {page === 17
+            ? "먹이 선택"
+            : availableFood
+              ? availableFood.category + " " + availableFood.kind + " 먹이기"
+              : "먹이 주기"}
+        </Button>
+        {!availableFood && (
+          <Button secondary onClick={newDiary}>
+            일기 쓰기
+          </Button>
+        )}
+      </>
+    );
+  }
+  function renderPage(): ReactNode {
+    switch (page) {
+      case 1:
+      case 2:
+        return (
+          <>
+            {art()}
+            {cards()}
+            {button(screen!.action!, defaultNext[page])}
+            {page === 1 && button("이미 계정이 있어요", 39, true)}
+          </>
+        );
+      case 3:
+        return (
+          <>
+            <Check
+              label="AI 분석 동의"
+              description="일기 내용을 읽고 카테고리를 추천"
+              checked={state.aiAllowed}
+              onChange={(value) => patch({ aiAllowed: value })}
+            />
+            <Check
+              label="기억 생성 동의"
+              description="인간 캐릭터의 회상 문장 생성"
+              checked={state.memoryAllowed}
+              onChange={(value) => patch({ memoryAllowed: value })}
+            />
+            <Card title="기록 공개 범위">일기는 기본 비공개</Card>
+            {cards(3)}
+            {button("계속하기", 4)}
+          </>
+        );
+      case 4:
+      case 5:
+        return (
+          <>
+            {art()}
+            <Card title={page === 4 ? "별명" : "곰 이름"}>
+              <input
+                className="field"
+                aria-label={page === 4 ? "별명" : "곰 이름"}
+                value={page === 4 ? nickname : bearName}
+                onChange={(e) =>
+                  page === 4
+                    ? setNickname(e.target.value)
+                    : setBearName(e.target.value)
+                }
+                maxLength={20}
+              />
+            </Card>
+            {cards(1)}
+            <Button
+              onClick={() => {
+                if (page === 4) {
+                  patch({ nickname: nickname.trim() });
+                  go(5);
+                } else {
+                  patch({ bearName: bearName.trim() || "몽실이" });
+                  go(6);
+                }
+              }}
+            >
+              {page === 4 ? "다음" : (bearName || "몽실이") + "와 시작하기"}
+            </Button>
+          </>
+        );
+      case 6:
+        return (
+          <>
+            <div className="hero-label">
+              <span>🌱 {state.bearName}의 하루</span>
+              <button
+                className="balance"
+                aria-label="먹이 가방"
+                onClick={() => go(17)}
+              >
+                <Stamp category="햇살" size={44} />
+                {state.food.length}
+              </button>
+            </div>
+            <Art kind={state.growth >= 21 ? "human" : "bear"} height={291} />
+            <Card title={state.bearName + " · " + stageName(state.growth)}>
+              내가 쓴 하루가 {state.bearName}의 기억이 돼요.
+            </Card>
+            <Growth value={state.growth} onClick={() => go(19)} />
+            <div className="row">
+              <Button onClick={newDiary}>일기 쓰기</Button>
+              {button("먹이 주기", 17, true)}
+            </div>
+            {state.growth >= 21 && button("성장한 인간 만나기", 21)}
+          </>
+        );
+      case 7:
+        return renderCalendar();
+      case 8:
+        return (
+          <>
+            {diaryText(true)}
+            <Card title="보상 안내">하루 첫 일기만 마늘/쑥 1개 지급</Card>
+            <Button
+              disabled={!draft.trim()}
+              onClick={() => go(state.aiAllowed ? 9 : 11)}
+            >
+              {state.aiAllowed ? "AI로 분석하기" : "카테고리 선택"}
+            </Button>
+          </>
+        );
+      case 9:
+        return (
+          <>
+            {art()}
+            <div className="loading" />
+            {cards()}
+            {categoryChoices()}
+            <div className="notice">
+              UI 데모용 추천 화면입니다. 실제 AI 연동은 준비 중이에요.
+            </div>
+            {button("직접 선택하기", 36, true)}
+          </>
+        );
+      case 10:
+      case 11:
+        return (
+          <>
+            <Card
+              green
+              title={
+                page === 10
+                  ? "추천 · " + category
+                  : "내가 선택한 경험 · " + category
+              }
+            >
+              오늘의 경험을 고르고 기록해요.
+            </Card>
+            {categoryChoices()}
+            {cards(1)}
+            <Button onClick={saveDiary}>{category}로 확정하기</Button>
+            {page === 10 && button("카테고리 변경", 11, true)}
+          </>
+        );
+      case 12:
+      case 16:
+        return (
+          <>
+            <div className="reward">
+              <Stamp category={lastFood?.category ?? category} size={55} />
+              <strong>
+                {lastFood
+                  ? lastFood.category + " " + lastFood.kind + " · 1개"
+                  : "오늘의 작은 선물"}
+              </strong>
+            </div>
+            {art()}
+            {cards()}
+            {button(screen!.action!, defaultNext[page])}
+          </>
+        );
+      case 13:
+        return (
+          <>
+            {diaryText(false)}
+            <Card title="기록 관리">수정 · 삭제 · 기억 회상에서 제외</Card>
+            {selectedDiary && (
+              <>
+                <Button
+                  onClick={() => {
+                    setDraft(selectedDiary.content);
+                    setCategory(selectedDiary.category);
+                    go(14);
+                  }}
+                >
+                  일기 수정
+                </Button>
+                {button("삭제하기", 15, true)}
+                <Check
+                  label="기억에 이 일기 사용"
+                  checked={selectedDiary.memoryAllowed}
+                  onChange={(value) =>
+                    patch({
+                      diaries: state.diaries.map((item) =>
+                        item.id === selectedDiary.id
+                          ? { ...item, memoryAllowed: value }
+                          : item,
+                      ),
+                    })
+                  }
+                />
+              </>
+            )}
+            {button("일기 보관함", 7, true)}
+          </>
+        );
+      case 14:
+        return (
+          <>
+            {diaryText(true)}
+            {categoryChoices()}
+            <Button disabled={!draft.trim()} onClick={updateDiary}>
+              수정 완료
+            </Button>
+            {button("취소", 13, true)}
+          </>
+        );
+      case 15:
+        return (
+          <>
+            {cards()}
+            <Button
+              disabled={!selectedDiary}
+              onClick={() => {
+                patch({
+                  diaries: state.diaries.filter(
+                    (item) => item.id !== selectedDiary?.id,
+                  ),
+                });
+                setSelectedId(undefined);
+                go(7);
+              }}
+            >
+              삭제하기
+            </Button>
+            {button("취소", 13, true)}
+          </>
+        );
+      case 17:
+      case 18:
+        return renderFood();
+      case 19:
+        return (
+          <>
+            {art()}
+            <Growth value={state.growth} />
+            <div className="stage-list">
+              {[0, 4, 9, 15, 21].map((value) => (
+                <div
+                  key={value}
+                  className={
+                    "stage " + (state.growth >= value ? "reached" : "")
+                  }
+                >
+                  <strong>{value}개</strong>
+                  {stageName(value)}
+                </div>
+              ))}
+            </div>
+            {cards()}
+            {button("우리 곰으로", 6)}
+            {state.growth >= 21 && button("인간으로 진화", 20, true)}
+          </>
+        );
+      case 20:
+      case 21:
+        return (
+          <>
+            {art()}
+            <Card title={state.bearName + " · 인간으로 성장했어요!"}>
+              21개의 경험이 모여 태어난 친구예요.
+            </Card>
+            <Card title="나의 경험">
+              내 일기에서 배우고 기억한 순간들이 모였어요.
+            </Card>
+            {button(screen!.action!, defaultNext[page])}
+            {page === 21 && button("새로운 알 받기", 25, true)}
+          </>
+        );
+      case 22:
+        return (
+          <>
+            {art()}
+            <Card title={state.bearName + "이가 들려주는 이야기"}>
+              {memory
+                ? "기억 원본: " + memory.content
+                : "아직 회상에 사용할 일기가 없어요."}
+            </Card>
+            {memory && (
+              <Card
+                title={"출처: " + memory.date + " 일기"}
+                onClick={() => {
+                  setSelectedId(memory.id);
+                  go(23);
+                }}
+              >
+                실제 기록에 근거한 회상 · 원본 보기 가능
+              </Card>
+            )}
+            <Card title="다른 기억">
+              현재는 로컬 기록을 보여 주는 UI 데모예요.
+            </Card>
+            <Button
+              disabled={memoryDiaries.length < 2}
+              onClick={() => setMemoryIndex((index) => index + 1)}
+            >
+              다른 기억 보기
+            </Button>
+            {button("기억 사용 설정", 24, true)}
+            {button("새로운 알", 25, true)}
+          </>
+        );
+      case 23:
+        return (
+          <>
+            {diaryText(false)}
+            {cards(1)}
+            {button("기억으로 돌아가기", 22)}
+          </>
+        );
+      case 24:
+        return (
+          <>
+            <Check
+              label="기억에 사용할 일기"
+              description="작성한 기록 중 허용한 일기만"
+              checked={state.memoryAllowed}
+              onChange={(value) => patch({ memoryAllowed: value })}
+            />
+            {cards(1)}
+            {button("설정 저장", 22)}
+          </>
+        );
+      case 25:
+      case 26:
+      case 31:
+        return (
+          <>
+            <Art kind="egg" height={240} />
+            {cards()}
+            <Button
+              onClick={() => {
+                if (page === 26) {
+                  patch({ growth: 0, bearName: "두리" });
+                  setBearName("두리");
+                  go(6);
+                } else go(26);
+              }}
+            >
+              {screen!.action}
+            </Button>
+          </>
+        );
+      case 27:
+      case 28:
+        return (
+          <>
+            {art()}
+            <Card title={page === 27 ? "인간이 된 친구들" : "우리의 가족"}>
+              {(page === 27
+                ? state.characters
+                : state.characters.filter((item) =>
+                    state.family.includes(item.id),
+                  )
+              ).length
+                ? (page === 27
+                    ? state.characters
+                    : state.characters.filter((item) =>
+                        state.family.includes(item.id),
+                      )
+                  )
+                    .map((item) => item.name)
+                    .join(" · ")
+                : "아직 함께 성장한 인간이 없어요."}
+            </Card>
+            {cards(1)}
+            {button(screen!.action!, defaultNext[page] ?? 29)}
+            {page === 28 && (
+              <div className="row">
+                {button("특별한 알", 31, true)}
+                {button("꾸미기", 32, true)}
+              </div>
+            )}
+          </>
+        );
+      case 29:
+        return (
+          <>
+            {art()}
+            {state.characters
+              .filter((item) => !state.family.includes(item.id))
+              .map((item) => (
+                <Card
+                  key={item.id}
+                  title={(familyPick === item.id ? "✓ " : "") + item.name}
+                  onClick={() => setFamilyPick(item.id)}
+                >
+                  {item.category} 성향
+                </Card>
+              ))}
+            {!state.characters.length && (
+              <Card title="등록할 가족이 없어요">
+                곰을 인간으로 성장시켜 주세요.
+              </Card>
+            )}
+            {cards(1)}
+            <Button disabled={!familyPick} onClick={() => go(30)}>
+              가족 등록
+            </Button>
+          </>
+        );
+      case 30:
+        return (
+          <>
+            {art()}
+            {cards()}
+            <Button
+              disabled={!familyPick}
+              onClick={() => {
+                if (!state.family.includes(familyPick))
+                  patch({ family: [...state.family, familyPick] });
+                setFamilyPick("");
+                go(28);
+              }}
+            >
+              이 자리에 놓기
+            </Button>
+          </>
+        );
+      case 32:
+        return (
+          <>
+            {art()}
+            {cards()}
+            {button("나중에 보기", 28)}
+          </>
+        );
+      case 33:
+        return (
+          <>
+            <Card title="내 프로필" onClick={() => go(4)}>
+              닉네임 및 캐릭터 관리
+            </Card>
+            <Card title="일기와 개인정보" onClick={() => go(35)}>
+              기록 내보내기 · 삭제
+            </Card>
+            <Card title="AI 분석 설정" onClick={() => go(24)}>
+              카테고리 추천 및 기억 허용
+            </Card>
+            <Card title="알림 설정" onClick={() => go(34)}>
+              기록 시간 설정
+            </Card>
+            {cards(3)}
+            {button("설정 저장", 6)}
+            <Button
+              secondary
+              onClick={() => {
+                setAuthPreview(false);
+                go(39);
+              }}
+            >
+              로그아웃 화면
+            </Button>
+          </>
+        );
+      case 34:
+        return (
+          <>
+            <Check
+              label="저녁 9시 기록 알림"
+              description="끄기 / 켜기"
+              checked={state.notifications}
+              onChange={(value) => patch({ notifications: value })}
+            />
+            {cards(1)}
+            {button("알림 적용", 33)}
+          </>
+        );
+      case 35:
+        return (
+          <>
+            <Check
+              label="일기 원본과 기억 연결"
+              checked={state.memoryAllowed}
+              onChange={(value) => patch({ memoryAllowed: value })}
+            />
+            <Check
+              label="AI 처리 동의"
+              checked={state.aiAllowed}
+              onChange={(value) => patch({ aiAllowed: value })}
+            />
+            {cards(2)}
+            {button("동의 설정 저장", 33)}
+          </>
+        );
+      case 36:
+        return (
+          <>
+            {art()}
+            {cards()}
+            {categoryChoices()}
+            {button("카테고리 직접 선택", 11)}
+          </>
+        );
+      case 37:
+      case 38:
+        return (
+          <>
+            {art()}
+            {cards()}
+            {page === 38 ? (
+              <Button onClick={newDiary}>첫 일기 쓰기</Button>
+            ) : (
+              button("일기 보관함으로", 7)
+            )}
+          </>
+        );
+      case 39:
+      case 40:
+        return (
+          <>
+            <Art kind="bear" height={205} />
+            <div className="notice">
+              인증 UI 데모 · 서버 연동 전입니다. 실제 비밀번호는 입력하지
+              마세요.
+            </div>
+            <form
+              className="info-card"
+              onSubmit={(event) => {
+                event.preventDefault();
+                setPassword("");
+                setAuthPreview(true);
+                go(page === 40 ? 3 : 6);
+              }}
+            >
+              <label className="field-label" htmlFor="email">
+                이메일
+              </label>
+              <input
+                id="email"
+                className="field"
+                type="email"
+                placeholder="demo@example.com"
+                value={email}
+                onChange={(event) => setEmail(event.target.value)}
+                required
+              />
+              <label className="field-label" htmlFor="password">
+                비밀번호
+              </label>
+              <input
+                id="password"
+                className="field"
+                type="password"
+                placeholder="테스트용 비밀번호"
+                value={password}
+                onChange={(event) => setPassword(event.target.value)}
+                required
+                minLength={4}
+              />
+              <button className="cta" type="submit">
+                {page === 39 ? "로그인 화면 체험" : "회원가입 화면 체험"}
+              </button>
+            </form>
+            <Button secondary onClick={() => go(page === 39 ? 40 : 39)}>
+              {page === 39 ? "회원가입" : "로그인"}
+            </Button>
+          </>
+        );
+      default:
+        return button("홈으로", 6);
+    }
+  }
+  const nav = [
+    { icon: "⌂", label: "우리 곰", id: 6 },
+    { icon: "▤", label: "일기장", id: 7 },
+    { icon: "▣", label: "도감", id: 27 },
+    { icon: "♧", label: "가족", id: 28 },
+  ];
+  const navActive =
+    (page >= 7 && page <= 15) || (page >= 36 && page <= 38)
+      ? 7
+      : page >= 21 && page <= 27
+        ? 27
+        : page >= 28 && page <= 32
+          ? 28
+          : 6;
+  return (
+    <div className="workspace">
+      <main className="phone" aria-label="하루곰">
+        <div className="status">
+          <span>
+            {new Date().toLocaleTimeString("ko-KR", {
+              hour: "2-digit",
+              minute: "2-digit",
+              hour12: false,
+            })}
+          </span>
+          <span>●●● 100%</span>
+        </div>
+        <header className="sign">
+          {page !== 1 && (
+            <button
+              className="back"
+              aria-label="뒤로 가기"
+              onClick={() => (history.length > 1 ? history.back() : go(1))}
+            >
+              ‹
+            </button>
+          )}
+          <span>🌱</span>
+          <span>사람 만드는 중</span>
+          <button className="settings" aria-label="설정" onClick={() => go(33)}>
+            ♧
+          </button>
+        </header>
+        <section className="content" tabIndex={-1} ref={contentRef}>
+          {page !== 6 && <Heading title={title} subtitle={screen?.subtitle} />}
+          {renderPage()}
+          {error && (
+            <div role="alert" className="notice">
+              {error}
+            </div>
+          )}
+        </section>
+        <nav className="navigation" aria-label="하단 메뉴">
+          {nav.map((item) => (
+            <button
+              key={item.id}
+              className={navActive === item.id ? "active" : ""}
+              onClick={() => go(item.id)}
+            >
+              <span>{item.icon}</span>
+              {item.label}
+            </button>
+          ))}
+        </nav>
+      </main>
+      {import.meta.env.DEV && (
+        <aside className="preview">
+          <h2>하루곰 · UI 미리보기</h2>
+          <p>
+            로컬 데이터만 사용하는 개발용 화면입니다. 피그마 화면 38개와 인증 UI
+            2개를 확인할 수 있어요.
+          </p>
+          <label htmlFor="screen-select">화면 바로가기</label>
+          <select
+            id="screen-select"
+            value={page}
+            onChange={(event) => go(Number(event.target.value))}
+          >
+            {[...screens, ...authScreens].map((item) => (
+              <option key={item.id} value={item.id}>
+                {String(item.id).padStart(2, "0")} · {item.title}
+              </option>
+            ))}
+          </select>
+          <details>
+            <summary>시연 데이터</summary>
+            <p>
+              진화 직전 예시와 먹이를 미리 채워 핵심 흐름을 확인할 수 있어요.
+            </p>
+            <Button
+              secondary
+              onClick={() => {
+                const item: Diary = {
+                  id: crypto.randomUUID(),
+                  date: today(),
+                  content:
+                    "오늘 처음으로 팀 프로젝트 발표에 도전했다. 긴장했지만 친구들과 함께 끝까지 해냈다.",
+                  category: "용기",
+                  memoryAllowed: true,
+                };
+                setState({
+                  ...initialState,
+                  growth: 20,
+                  diaries: [item],
+                  food: [
+                    { id: crypto.randomUUID(), kind: "마늘", category: "용기" },
+                  ],
+                  rewardedDates: [today()],
+                });
+                go(6);
+              }}
+            >
+              진화 직전 시연 데이터
+            </Button>
+            <Button secondary onClick={reset}>
+              데모 데이터 초기화
+            </Button>
+          </details>
+          <small>
+            {authPreview ? "인증 화면 체험 완료 · " : ""}서버 API 연결 전
+          </small>
+        </aside>
+      )}
+    </div>
+  );
+}
+export default App;
