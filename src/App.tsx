@@ -20,11 +20,11 @@ import {
   initialState,
   loadDemo,
   persistDemo,
-  recommendDemoCategory,
   stageName,
   today,
 } from "./services/demo";
 import type { Category, DemoState, Diary, Food } from "./services/demo";
+import { recommendAiCategory } from "./services/ai";
 
 const routes = [
   "intro",
@@ -146,7 +146,7 @@ function App() {
     : page === 22
       ? bearName + "의 기억"
       : page === 10
-        ? "일기 키워드를 살펴본 데모 추천"
+        ? "AI가 일기를 살펴보고 추천한 경험"
         : page === 13 && selectedDiary
           ? selectedDiary.date + " · " + selectedDiary.category + "의 하루"
           : screen?.subtitle;
@@ -184,11 +184,21 @@ function App() {
   }
   useEffect(() => {
     if (page !== 9) return;
-    // Real AI classification must be requested from the backend here.
-    const timeout = window.setTimeout(() => {
-      location.hash = "/diaries/recommendation";
-    }, 900);
-    return () => window.clearTimeout(timeout);
+    const controller = new AbortController();
+    void (async () => {
+      try {
+        const suggestion = await recommendAiCategory(draft, controller.signal);
+        if (controller.signal.aborted) return;
+        setRecommendedCategory(suggestion);
+        setCategory(suggestion);
+        go(10);
+      } catch {
+        if (controller.signal.aborted) return;
+        go(36); // 연결 실패 시 카테고리 직접 선택
+        setError("AI 연결에 실패했어요. 카테고리를 직접 선택해 주세요.");
+      }
+    })();
+    return () => controller.abort();
   }, [page]);
 
   function newDiary() {
@@ -576,9 +586,8 @@ function App() {
             <Button
               disabled={!draft.trim()}
               onClick={() => {
-                const recommendation = state.aiAllowed ? recommendDemoCategory(draft) : undefined;
-                setRecommendedCategory(recommendation);
-                setCategory(recommendation);
+                setRecommendedCategory(undefined);
+                setCategory(undefined);
                 go(state.aiAllowed ? 9 : 11);
               }}
             >
@@ -593,7 +602,7 @@ function App() {
             <div className="loading" />
             {cards()}
             <div className="notice">
-              UI 데모용 추천 화면입니다. 실제 AI 연동은 준비 중이에요.
+              AI가 일기를 분석하고 있어요.
             </div>
             {button("직접 선택하기", 36, true)}
           </>
@@ -605,11 +614,11 @@ function App() {
             <Card
               green
               title={category
-                ? (page === 10 && category === recommendedCategory ? "데모 추천 · " : "내가 선택한 경험 · ") + category
+                ? (page === 10 && category === recommendedCategory ? "AI 추천 · " : "내가 선택한 경험 · ") + category
                 : "오늘의 경험을 선택해 주세요"}
             >
               {page === 10
-                ? "일기 키워드로 추천한 예시예요. 판단하기 어려운 일기는 기본 예시를 보여 줘요. 직접 변경할 수 있어요."
+                ? "AI가 일기에서 중심이 되는 경험을 추천했어요. 마음에 들지 않으면 다른 카테고리로 변경해도 돼요."
                 : "오늘의 경험을 고르고 기록해요."}
             </Card>
             {categoryChoices()}
