@@ -1251,14 +1251,40 @@ function App() {
       case 34:
         return (
           <>
-            <Check
-              label="저녁 9시 기록 알림"
-              description="내가 편한 때에 일기를 쓰도록 도와줘요."
-              checked={state.notifications}
-              onChange={(value) => patch({ notifications: value })}
-            />
-            <p className="muted-note">일기를 쉬어도 불이익은 없어요.</p>
-            <Button onClick={() => go(33)}>설정 저장</Button>
+            <div className="settings-explain">
+              <strong>나에게 편한 기록 시간</strong>
+              <p>부담 없는 시간에 일기를 떠올릴 수 있도록 시간을 설정해요.</p>
+            </div>
+            <div className="time-setting">
+              <label htmlFor="reminder-time">하루 기록 알림</label>
+              <div className="time-control">
+                <input
+                  id="reminder-time"
+                  type="time"
+                  className="field"
+                  value={state.reminderTime}
+                  onChange={(event) => {
+                    if (validReminderTime(event.target.value)) {
+                      patch({ reminderTime: event.target.value, notifications: true });
+                    }
+                  }}
+                />
+                <button type="button"
+                  className={"reminder-toggle " + (state.notifications ? "enabled" : "")}
+                  aria-pressed={state.notifications}
+                  onClick={() => patch({ notifications: !state.notifications })}
+                >
+                  {state.notifications ? "사용 중" : "알림 꺼짐"}
+                </button>
+              </div>
+              <p className="muted-note">
+                {state.notifications
+                  ? "매일 " + state.reminderTime + "에 기록하도록 설정했어요."
+                  : "시간을 고르거나 사용 버튼을 누르면 알림을 켤 수 있어요."}
+              </p>
+            </div>
+            <p className="muted-note">현재는 시간 설정을 저장하는 데모예요. 실제 기기 알림은 앱 권한과 알림 기능 연결 후 작동해요.</p>
+            <Button onClick={() => go(33)}>설정 마치기</Button>
           </>
         );
       case 35:
