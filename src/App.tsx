@@ -68,6 +68,14 @@ const routes = [
   "login",
   "signup",
 ];
+const experienceMeaning: Record<Category, string> = {
+  햇살: "기쁘고 행복했던 순간",
+  달빛: "속상하거나 마음이 무거웠던 순간",
+  지혜: "새롭게 배우고 깨달았던 순간",
+  용기: "두려움을 넘어 도전했던 순간",
+  사랑: "누군가와 마음을 나눈 순간",
+};
+
 const authScreens = [
   { id: 39, title: "로그인" },
   { id: 40, title: "회원가입" },
@@ -119,6 +127,8 @@ function App() {
   const [recommendedCategory, setRecommendedCategory] = useState<Category>();
   const [selectedFood, setSelectedFood] = useState<string>();
   const [lastFood, setLastFood] = useState<Food>();
+  const [feedingOpen, setFeedingOpen] = useState(false);
+  const [feedingToast, setFeedingToast] = useState("");
   const rewardCategory = lastFood?.category ?? category;
   const [nickname, setNickname] = useState(state.nickname);
   const bearName = state.bearName.trim() || DEFAULT_BEAR_NAME;
@@ -146,7 +156,8 @@ function App() {
   const availableFood =
     state.food.find((item) => item.id === selectedFood) ?? state.food[0];
   const screen = screens.find((item) => item.id === page);
-  const title = page === 4 ? "내 별명" : screen?.title ?? (page === 39 ? "로그인" : "회원가입");
+  const title = page === 4 ? "내 별명" : [16, 18].includes(page)
+    ? "먹이 가방" : screen?.title ?? (page === 39 ? "로그인" : "회원가입");
   const subtitle = page === 18
     ? "소중한 경험을 " + bearName + "에게"
     : page === 22
@@ -308,7 +319,14 @@ function App() {
     const updated = feedBear(state, availableFood.id);
     setState(updated);
     setSelectedFood(undefined);
-    go(updated.growth === 21 ? 20 : 19);
+    setFeedingOpen(false);
+    if (updated.growth === 21) {
+      setFeedingToast("");
+      go(20);
+    } else {
+      setFeedingToast(bearName + "이(가) 한 뼘 자랐어요! 🌱");
+      if (page !== 17) go(17);
+    }
   }
   function reset() {
     setState({ ...initialState });
@@ -325,6 +343,8 @@ function App() {
     setCategory(undefined);
     setLastFood(undefined);
     setSelectedFood(undefined);
+    setFeedingOpen(false);
+    setFeedingToast("");
     setNickname("");
     setAuthPreview(false);
     go(1);
@@ -357,44 +377,40 @@ function App() {
       ))}
     </div>
   );
-  const diaryText = (editable: boolean) => (
-    <>
-      <div className="date">
-        {dateLabel(editable && page === 8 ? today() : selectedDiary?.date)}
-      </div>
-      <section className="info-card">
-        <label className="field-label" htmlFor="diary-input">
-          오늘은 어떤 하루였나요?
-        </label>
-        {editable ? (
-          <textarea
-            id="diary-input"
-            className="field"
-            placeholder="오늘 있었던 일을 적어 보세요."
-            value={draft}
-            onChange={(event) => setDraft(event.target.value)}
-          />
-        ) : (
-          <div className="diary-body">
-            {selectedDiary?.content || "아직 작성된 일기가 없어요."}
+  const diaryText = (editable: boolean) => {
+    const currentCategory = editable ? category : selectedDiary?.category;
+    return (
+      <>
+        <div className="date">
+          {dateLabel(editable && page === 8 ? today() : selectedDiary?.date)}
+        </div>
+        <section className="diary-editor">
+          <label className="field-label" htmlFor={editable ? "diary-input" : undefined}>
+            {editable ? "오늘은 어떤 하루였나요?" : "그날의 기록"}
+          </label>
+          {editable ? (
+            <textarea
+              id="diary-input"
+              className="field"
+              placeholder="오늘의 마음을 자유롭게 적어 보세요."
+              value={draft}
+              onChange={(event) => setDraft(event.target.value)}
+            />
+          ) : (
+            <div className="diary-body">
+              {selectedDiary?.content || "아직 작성된 일기가 없어요."}
+            </div>
+          )}
+        </section>
+        {!editable && currentCategory && (
+          <div className="diary-category">
+            <Stamp category={currentCategory} size={32} />
+            <span>{currentCategory} · {experienceMeaning[currentCategory]}</span>
           </div>
         )}
-        <span className="card-copy">
-          오늘을 기록하는 동안만큼은 솔직해도 괜찮아요.
-        </span>
-      </section>
-      <Card
-        title={
-          "오늘의 경험 · " +
-          ((editable ? category : (selectedDiary?.category ?? category)) ?? "선택 전")
-        }
-      >
-        {editable
-          ? "내가 선택한 오늘의 경험을 기록해요."
-          : "나의 하루에 남긴 경험 도장"}
-      </Card>
-    </>
-  );
+      </>
+    );
+  };
   function renderCalendar() {
     const year = month.getFullYear();
     const m = month.getMonth();
