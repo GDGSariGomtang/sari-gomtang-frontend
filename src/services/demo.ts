@@ -42,6 +42,7 @@ export type DemoState = {
   family: string[];
   aiAllowed: boolean;
   memoryAllowed: boolean;
+  memoryCache?: Record<string, string>;
   notifications: boolean;
 };
 export const today = () => {
@@ -65,6 +66,7 @@ export const initialState: DemoState = {
   family: [],
   aiAllowed: true,
   memoryAllowed: true,
+  memoryCache: {},
   notifications: false,
 };
 export function loadDemo(): DemoState {

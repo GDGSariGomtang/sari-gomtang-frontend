@@ -24,7 +24,7 @@ import {
   today,
 } from "./services/demo";
 import type { Category, DemoState, Diary, Food } from "./services/demo";
-import { recommendAiCategory } from "./services/ai";
+import { recommendAiCategory, generateAiMemory } from "./services/ai";
 
 const routes = [
   "intro",
@@ -127,6 +127,9 @@ function App() {
   const [error, setError] = useState("");
   const [month, setMonth] = useState(() => new Date());
   const [memoryIndex, setMemoryIndex] = useState(0);
+  const [memoryLoading, setMemoryLoading] = useState(false);
+  const [memoryError, setMemoryError] = useState("");
+  const [memoryRetry, setMemoryRetry] = useState(0);
   const [familyPick, setFamilyPick] = useState("");
   const [authPreview, setAuthPreview] = useState(false);
   const contentRef = useRef<HTMLElement>(null);
@@ -151,7 +154,22 @@ function App() {
           ? selectedDiary.date + " · " + selectedDiary.category + "의 하루"
           : screen?.subtitle;
   const patch = (values: Partial<DemoState>) =>
-    setState((previous) => ({ ...previous, ...values }));
+    setState((previous) => {
+      const next = { ...previous, ...values };
+      // 기억 동의 철회 시 캐시 삭제. 수정/삭제된 일기의 캐시도 제거.
+      if (values.memoryAllowed === false) return { ...next, memoryCache: {} };
+      if (values.diaries) {
+        const cache: Record<string, string> = {};
+        for (const old of previous.diaries) {
+          const updated = values.diaries.find((d) => d.id === old.id);
+          if (updated && updated.content === old.content && updated.date === old.date &&
+              updated.memoryAllowed === old.memoryAllowed && previous.memoryCache?.[old.id])
+            cache[old.id] = (previous.memoryCache ?? {})[old.id];
+        }
+        next.memoryCache = cache;
+      }
+      return next;
+    });
 
   useEffect(() => {
     persistDemo(state);
@@ -200,6 +218,39 @@ function App() {
     })();
     return () => controller.abort();
   }, [page]);
+
+  // 데모에서 인간으로 성장한 뒤 처음 보는 일기는 Gemini로 회상하고 결과를 캐시합니다.
+  useEffect(() => {
+    const diary = memory;
+    const evolved = state.growth >= 21 || state.characters.length > 0;
+    if (page !== 22 || !evolved || !state.memoryAllowed ||
+        !diary?.memoryAllowed || state.memoryCache?.[diary.id]) return;
+
+    const controller = new AbortController();
+    setMemoryError("");
+    setMemoryLoading(true);
+    void generateAiMemory(diary, bearName, controller.signal)
+      .then((text) => {
+        if (controller.signal.aborted) return;
+        setState((previous) => {
+          // 생성 도중 삭제/수정되었거나 동의가 철회된 일기는 저장하지 않음.
+          const stillValid = previous.memoryAllowed && previous.diaries.some((item) =>
+            item.id === diary.id && item.content === diary.content &&
+            item.date === diary.date && item.memoryAllowed);
+          return stillValid
+            ? { ...previous, memoryCache: { ...(previous.memoryCache ?? {}), [diary.id]: text } }
+            : previous;
+        });
+      })
+      .catch((err: unknown) => {
+        if (!controller.signal.aborted) setMemoryError(
+          err instanceof Error ? err.message : "기억 생성에 실패했어요.");
+      })
+      .finally(() => { if (!controller.signal.aborted) setMemoryLoading(false); });
+    return () => controller.abort();
+  }, [page, memory?.id, memory?.content, memory?.date,
+      state.memoryAllowed, state.growth, state.characters.length,
+      state.memoryCache, bearName, memoryRetry]);
 
   function newDiary() {
     setDraft("");
@@ -753,32 +804,41 @@ function App() {
             {page === 21 && button("새로운 알 받기", 25, true)}
           </>
         );
-      case 22:
+      case 22: {
+        const evolved = state.growth >= 21 || state.characters.length > 0;
         return (
           <>
             {art()}
             <Card title={bearName + "의 이야기"}>
-              {memory
-                ? "기억 원본: " + memory.content
-                : "아직 회상에 사용할 일기가 없어요."}
+              {!evolved
+                ? "곰이 인간으로 성장하면 과거 일기를 기억해요."
+                : !state.memoryAllowed
+                  ? "기억 사용 설정을 켜면 회상할 수 있어요."
+                  : !memory
+                    ? "기억 사용을 허용한 일기가 아직 없어요."
+                    : state.memoryCache?.[memory.id]
+                      ? state.memoryCache[memory.id]
+                      : memoryLoading
+                        ? "그날의 기록을 떠올리고 있어요…"
+                        : memoryError || "그날의 기억을 준비하고 있어요."}
             </Card>
-            {memory && (
-              <Card
-                title={"출처: " + memory.date + " 일기"}
-                onClick={() => {
-                  setSelectedId(memory.id);
-                  go(23);
-                }}
-              >
-                실제 기록에 근거한 회상 · 원본 보기 가능
+            {memory && state.memoryAllowed && evolved && (
+              <Card title={"출처: " + memory.date + " 일기"} onClick={() => {
+                setSelectedId(memory.id);
+                go(23);
+              }}>
+                실제 기록에서 생성한 회상 · 눌러서 원본 확인
               </Card>
             )}
-            <Card title="다른 기억">
-              현재는 로컬 기록을 보여 주는 UI 데모예요.
-            </Card>
+            {memoryError && memory && evolved && (
+              <Button onClick={() => setMemoryRetry((v) => v + 1)}>다시 시도하기</Button>
+            )}
             <Button
-              disabled={memoryDiaries.length < 2}
-              onClick={() => setMemoryIndex((index) => index + 1)}
+              disabled={!evolved || memoryDiaries.length < 2 || memoryLoading}
+              onClick={() => {
+                setMemoryError("");
+                setMemoryIndex((index) => index + 1);
+              }}
             >
               다른 기억 보기
             </Button>
@@ -786,6 +846,7 @@ function App() {
             {button("새로운 알", 25, true)}
           </>
         );
+      }
       case 23:
         return (
           <>
