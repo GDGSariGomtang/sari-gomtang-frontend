@@ -141,8 +141,10 @@ function App() {
   const [feedingOpen, setFeedingOpen] = useState(false);
   const [feedingToast, setFeedingToast] = useState("");
   const [feedingAnimation, setFeedingAnimation] = useState(false);
+  const feedingTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [selectedCharacterId, setSelectedCharacterId] = useState<string>();
   const [nickname, setNickname] = useState(state.nickname);
+  const [newBearName, setNewBearName] = useState("");
   const bearName = state.bearName.trim() || DEFAULT_BEAR_NAME;
   const memoryCharacter = state.characters.find((item) => item.id === selectedCharacterId)
     ?? state.characters[state.characters.length - 1];
@@ -160,6 +162,9 @@ function App() {
   const [authPreview, setAuthPreview] = useState(false);
   const contentRef = useRef<HTMLElement>(null);
   const bearNameInputRef = useRef<HTMLInputElement>(null);
+  useEffect(() => () => {
+    if (feedingTimer.current) clearTimeout(feedingTimer.current);
+  }, []);
   const selectedDiary =
     state.diaries.find((item) => item.id === selectedId) ?? state.diaries[0];
   const characterDiaryIds = memoryCharacter?.diaryIds ?? [];
@@ -168,6 +173,7 @@ function App() {
       item.memoryAllowed && characterDiaryIds.includes(item.id))
     : [];
   const memory = memoryDiaries[memoryIndex % Math.max(memoryDiaries.length, 1)];
+  const memoryEnabledCount = state.diaries.filter((item) => item.memoryAllowed).length;
   const memoryKey = memoryCharacter && memory
     ? memoryCharacter.id + ":" + memory.id : "";
   const availableFood =
@@ -331,21 +337,48 @@ function App() {
     go(13);
   }
   function feed() {
-    if (!availableFood) {
-      setError("먹이가 없어요. 일기를 작성해 먹이를 얻어 보세요.");
+    if (!availableFood || feedingAnimation || state.growth >= 21) return;
+    const foodId = availableFood.id;
+    setFeedingAnimation(true);
+    feedingTimer.current = setTimeout(() => {
+      const updated = feedBear(state, foodId);
+      setState(updated);
+      setFeedingAnimation(false);
+      setSelectedFood(undefined);
+      setFeedingOpen(false);
+      feedingTimer.current = null;
+      if (updated.growth === 21) {
+        setSelectedCharacterId(updated.characters[updated.characters.length - 1]?.id);
+        setMemoryIndex(0);
+        setFeedingToast("");
+        go(20);
+      } else {
+        setFeedingToast("한 뼘 더 자랐어요! 🌱");
+        if (page !== 17) go(17);
+      }
+    }, 850);
+  }
+  function hatchNewBear() {
+    const name = newBearName.trim();
+    if (!name) {
+      setError("새로 태어난 곰의 이름을 지어 주세요.");
       return;
     }
-    const updated = feedBear(state, availableFood.id);
-    setState(updated);
+    if (feedingTimer.current) clearTimeout(feedingTimer.current);
+    setState((previous) => ({
+      ...previous,
+      growth: 0,
+      bearName: name,
+      currentDiaryIds: [],
+      personalityCounts: emptyPersonality(),
+      feedingHistory: [],
+    }));
+    setFeedingAnimation(false);
     setSelectedFood(undefined);
     setFeedingOpen(false);
-    if (updated.growth === 21) {
-      setFeedingToast("");
-      go(20);
-    } else {
-      setFeedingToast("한 뼘 더 자랐어요! 🌱");
-      if (page !== 17) go(17);
-    }
+    setFeedingToast("");
+    setNewBearName("");
+    go(6);
   }
   function reset() {
     setState({ ...initialState });
@@ -363,7 +396,11 @@ function App() {
     setLastFood(undefined);
     setSelectedFood(undefined);
     setFeedingOpen(false);
+    setFeedingAnimation(false);
+    if (feedingTimer.current) clearTimeout(feedingTimer.current);
     setFeedingToast("");
+    setSelectedCharacterId(undefined);
+    setNewBearName("");
     setNickname("");
     setAuthPreview(false);
     go(1);
