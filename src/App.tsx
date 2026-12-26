@@ -938,7 +938,7 @@ function App() {
           : 0;
         return (
           <>
-            <Art kind="human" height={194} />
+            <div className="memory-character"><Art kind="human" height={194}/><span>{memoryBearName}과 다시 만나는 하루</span></div>
             {evolved && state.memoryAllowed && memoryDiaries.length > 0 && (
               <>
                 <span className="memory-kicker">✦ 다시 만나는 하루 · {memoryDiaries.length}개의 기록</span>
@@ -961,8 +961,8 @@ function App() {
                 </div>
               </>
             )}
-            <div className="memory-story" aria-live="polite">
-              <strong>{memoryBearName}이 들려주는 이야기</strong>
+            <div className="memory-story speech-story" aria-live="polite">
+              <strong>✦ {memoryBearName}이 들려주는 이야기</strong>
               <p>
                 {!evolved
                   ? "곰이 인간으로 성장하면 함께한 하루들을 기억해요."
@@ -1011,38 +1011,70 @@ function App() {
       case 24:
         return (
           <>
-            <Check
-              label="기억에 사용할 일기"
-              description="작성한 기록 중 허용한 일기만"
-              checked={state.memoryAllowed}
-              onChange={(value) => patch({ memoryAllowed: value })}
-            />
-            {cards(1)}
-            {button("설정 저장", 22)}
+            <div className="settings-explain">
+              <strong>어떤 하루를 기억하게 할까요?</strong>
+              <p>내가 허용한 일기만 인간이 된 곰의 회상에 사용해요. 언제든 변경할 수 있어요.</p>
+            </div>
+            <div className="setting-simple">
+              <label htmlFor="memory-master">
+                <span><strong>기억 회상 사용</strong><small>{state.memoryAllowed ? "사용 중" : "사용 안 함"}</small></span>
+                <input id="memory-master" type="checkbox" checked={state.memoryAllowed}
+                  onChange={(e) => patch({ memoryAllowed: e.target.checked })} />
+              </label>
+            </div>
+            <div className="inventory-title"><strong>기억에 사용할 일기</strong><span>{memoryEnabledCount} / {state.diaries.length}개 선택</span></div>
+            {state.diaries.length ? (
+              <div className="memory-permissions">
+                {state.diaries.map((item) => (
+                  <label key={item.id} className={"memory-permission " + (item.memoryAllowed ? "enabled" : "")}>
+                    <Stamp category={item.category} size={36}/>
+                    <span className="permission-content">
+                      <strong>{item.date.slice(5).replace("-", "월 ") + "일"} · {item.category}</strong>
+                      <small>{item.content.slice(0, 52)}{item.content.length > 52 ? "…" : ""}</small>
+                    </span>
+                    <input type="checkbox" aria-label={item.date + " 기억 사용"}
+                      checked={item.memoryAllowed}
+                      disabled={!state.memoryAllowed}
+                      onChange={(event) => patch({
+                        diaries: state.diaries.map((old) => old.id === item.id
+                          ? { ...old, memoryAllowed: event.target.checked } : old),
+                      })} />
+                  </label>
+                ))}
+              </div>
+            ) : <p className="muted-note">아직 작성한 일기가 없어요.</p>}
+            <p className="muted-note">기억 회상을 끄면 저장된 회상 문장이 삭제돼요. 일기 원본은 그대로 남아요.</p>
+            <Button onClick={() => go(22)}>설정 마치기</Button>
           </>
         );
       case 25:
-      case 26:
         return (
           <div className="egg-experience">
-            <Art kind="egg" height={240} />
-            <h2>{page === 25 ? "새로운 만남이 기다려요" : "새로운 곰이 태어났어요!"}</h2>
-            <p>{page === 25
-              ? "인간이 된 친구의 뒤를 이어 또 다른 곰과 하루를 기록할 수 있어요."
-              : "두리와 함께 또 다른 21개의 하루를 채워 보세요."}</p>
-            <Button
-              onClick={() => {
-                if (page === 25) {
-                  go(26);
-                } else {
-                  patch({ growth: 0, bearName: "두리" });
-                  go(6);
-                }
-              }}
-            >
-              {page === 25 ? "알 열어보기" : "두리 만나기"}
-            </Button>
+            <Art kind="egg" height={235} />
+            <h2>새로운 만남이 기다려요</h2>
+            <p>첫 번째 곰과의 기억은 남겨두고, 새로운 친구와 또 다른 하루를 시작해요.</p>
+            <Button onClick={() => { setNewBearName(""); go(26); }}>알 열어보기</Button>
           </div>
+        );
+      case 26:
+        return (
+          <>
+            <div className="egg-experience">
+              <GrowthScene growth={0} height={217} />
+              <h2>작은 곰이 태어났어요!</h2>
+              <p>새 친구에게 직접 이름을 선물해 주세요.</p>
+            </div>
+            <div className="name-form">
+              <label className="field-label" htmlFor="next-bear-name">새 곰의 이름</label>
+              <input id="next-bear-name" className="field" maxLength={20}
+                placeholder="예: 보리" value={newBearName}
+                onChange={(event) => { setNewBearName(event.target.value); setError(""); }} />
+              <p className="muted-note">이전 친구의 이름과 기억은 도감에 그대로 보관돼요.</p>
+            </div>
+            <Button disabled={!newBearName.trim()} onClick={hatchNewBear}>
+              {newBearName.trim() ? newBearName.trim() + "와 시작하기" : "이름을 지어 주세요"}
+            </Button>
+          </>
         );
       case 27: {
         const characters = state.characters;
@@ -1058,10 +1090,14 @@ function App() {
             {characters.length ? (
               <div className="character-grid">
                 {characters.map((item) => (
-                  <button key={item.id} className="character-tile" onClick={() => go(22)}>
+                  <button key={item.id} className="character-tile" onClick={() => {
+                    setSelectedCharacterId(item.id);
+                    setMemoryIndex(0);
+                    go(22);
+                  }}>
                     <div className="character-icon"><Stamp category={item.category} size={48} /></div>
                     <strong>{item.name}</strong>
-                    <span>{item.category}의 마음</span>
+                    <span>{item.category}의 마음{item.secondaryCategory ? " · " + item.secondaryCategory + "의 마음" : ""}</span>
                   </button>
                 ))}
               </div>
