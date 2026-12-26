@@ -129,7 +129,6 @@ function App() {
   const [lastFood, setLastFood] = useState<Food>();
   const [feedingOpen, setFeedingOpen] = useState(false);
   const [feedingToast, setFeedingToast] = useState("");
-  const rewardCategory = lastFood?.category ?? category;
   const [nickname, setNickname] = useState(state.nickname);
   const bearName = state.bearName.trim() || DEFAULT_BEAR_NAME;
   // 새로운 알에서 태어난 곰과 이미 인간이 된 캐릭터의 이름은 구분합니다.
@@ -510,58 +509,75 @@ function App() {
     );
   }
   function renderFood() {
+    const groups = categories.flatMap((foodCategory) =>
+      (["마늘", "쑥"] as const).map((kind) => {
+        const items = state.food.filter(
+          (item) => item.kind === kind && item.category === foodCategory,
+        );
+        return { key: kind + foodCategory, kind, category: foodCategory, items };
+      }),
+    ).filter((group) => group.items.length > 0);
+
     return (
       <>
-        {art()}
-        <div className="food-row">
-          {(["마늘", "쑥"] as const).map((kind) => {
-            const food = state.food.find((item) => item.kind === kind);
-            const count = state.food.filter(
-              (item) => item.kind === kind,
-            ).length;
-            return (
-              <button
-                key={kind}
-                className={
-                  "food-choice " +
-                  (availableFood?.kind === kind ? "selected" : "")
-                }
-                disabled={!count}
-                onClick={() => setSelectedFood(food?.id)}
-              >
-                <FoodIcon kind={kind} />
-                {kind} ×{count}
-              </button>
-            );
-          })}
+        <div className="food-intro">
+          <Art kind={state.growth >= 21 ? "human" : "bear"} height={205} />
+          <div>
+            <strong>오늘도 한 입, 한 뼘 🌱</strong>
+            <span>{bearName}에게 소중한 하루를 전해 주세요.</span>
+          </div>
         </div>
-        <Card
-          green
-          title={
-            availableFood
-              ? availableFood.category + " " + availableFood.kind + " 선택"
-              : "보유한 먹이가 없어요"
-          }
-        >
-          {availableFood
-            ? "먹이면 성장 +1 · 해당 경험 성향 +1"
-            : "일기를 써서 작은 선물을 받아 보세요."}
-        </Card>
+        <div className="inventory-title">
+          <strong>내 먹이</strong>
+          <span>총 {state.food.length}개</span>
+        </div>
+        {groups.length ? (
+          <div className="food-inventory">
+            {groups.map((group) => (
+              <button
+                key={group.key}
+                className={"food-item " + (availableFood?.id === group.items[0].id ? "selected" : "")}
+                onClick={() => {
+                  setSelectedFood(group.items[0].id);
+                  setFeedingToast("");
+                  setFeedingOpen(true);
+                }}
+              >
+                <FoodIcon kind={group.kind} category={group.category} size={48} />
+                <strong>{group.category} {group.kind}</strong>
+                <span>×{group.items.length}</span>
+              </button>
+            ))}
+          </div>
+        ) : (
+          <div className="empty-note">
+            <span aria-hidden="true">🌿</span>
+            <strong>아직 먹이가 없어요</strong>
+            <small>오늘의 일기를 적으면 작은 선물이 찾아와요.</small>
+          </div>
+        )}
+        {feedingToast && <p className="success-note" role="status">{feedingToast}</p>}
         <Growth value={state.growth} />
-        <Button
-          disabled={!availableFood || state.growth >= 21}
-          onClick={() => (page === 17 ? go(18) : feed())}
-        >
-          {page === 17
-            ? "먹이 선택"
-            : availableFood
-              ? availableFood.category + " " + availableFood.kind + " 먹이기"
-              : "먹이 주기"}
-        </Button>
-        {!availableFood && (
-          <Button secondary onClick={newDiary}>
-            일기 쓰기
-          </Button>
+        {groups.length ? (
+          <p className="muted-note">먹이를 선택하면 바로 먹여 줄 수 있어요.</p>
+        ) : (
+          <Button onClick={newDiary}>✎ 일기 쓰러 가기</Button>
+        )}
+        {feedingOpen && availableFood && (
+          <div className="feed-overlay" role="presentation" onMouseDown={(event) => {
+            if (event.target === event.currentTarget) setFeedingOpen(false);
+          }}>
+            <div className="feed-sheet" role="dialog" aria-modal="true" aria-labelledby="feed-dialog-title">
+              <button className="sheet-close" aria-label="닫기" onClick={() => setFeedingOpen(false)}>×</button>
+              <div className="sheet-art">
+                <FoodIcon kind={availableFood.kind} category={availableFood.category} size={82} />
+              </div>
+              <h2 id="feed-dialog-title">{availableFood.category} {availableFood.kind} 먹이기</h2>
+              <p>한 입 먹으면 {bearName}이(가) 조금 더 자라요.</p>
+              <Button onClick={feed}>먹이 주기</Button>
+              <Button secondary onClick={() => setFeedingOpen(false)}>나중에 줄래요</Button>
+            </div>
+          </div>
         )}
       </>
     );
