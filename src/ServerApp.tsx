@@ -8,14 +8,14 @@ import { categoryLabels, foodLabel, hasSession, seoulToday, server, stageLabels 
 import type { Bear, Profile, Reward, ServerCategory, ServerDiary } from "./services/server";
 
 type Page = "intro" | "login" | "signup" | "home" | "diaries" | "write" | "category" |
-  "reward" | "detail" | "edit" | "delete" | "food" | "growth" | "evolution" | "collection" | "settings" | "reminders" | "memory-settings";
+  "reward" | "detail" | "edit" | "delete" | "food" | "growth" | "evolution" | "collection" | "settings" | "reminders" | "memory-settings" | "bear-name";
 const categories = Object.keys(categoryLabels) as ServerCategory[];
 const pageTitles: Record<Page, string> = {
   intro: "처음 만나는 하루곰", login: "로그인", signup: "회원가입", home: "우리 곰",
   diaries: "일기 보관함", write: "일기 쓰기", category: "오늘의 경험 선택", reward: "오늘의 기록을 남겼어요",
   detail: "일기 상세", edit: "일기 수정", delete: "일기 삭제", food: "먹이 가방", growth: "성장 단계",
   evolution: "인간으로 성장했어요!", collection: "캐릭터 도감", settings: "설정",
-  reminders: "알림 설정", "memory-settings": "기억 회상 설정",
+  reminders: "알림 설정", "memory-settings": "기억 회상 설정", "bear-name": "새로운 곰 이름 짓기",
 };
 function upsert<T extends { id: string }>(items: T[], item: T) {
   return [...items.filter((old) => old.id !== item.id), item];
@@ -46,6 +46,12 @@ export default function ServerApp() {
   });
   const [lastReward, setLastReward] = useState<Reward | null>(null);
   const [evolved, setEvolved] = useState<Bear>();
+  const [newbornBearId, setNewbornBearId] = useState("");
+  const [newbornName, setNewbornName] = useState("");
+  const [localBearNames, setLocalBearNames] = useState<Record<string, string>>(() => {
+    try { return JSON.parse(localStorage.getItem("harugom-server-bear-names") || "{}") as Record<string,string>; }
+    catch { return {}; }
+  });
   const [draft, setDraft] = useState("");
   const [category, setCategory] = useState<ServerCategory>("COURAGE");
   const [email, setEmail] = useState("");
@@ -60,6 +66,7 @@ export default function ServerApp() {
 
   const bear = characters.find((item) => item.stage !== "HUMAN" && item.stage !== "EGG");
   const food = rewards.find((item) => item.id === selectedFood) ?? rewards[0];
+  useEffect(() => { localStorage.setItem("harugom-server-bear-names", JSON.stringify(localBearNames)); }, [localBearNames]);
   useEffect(() => {
     localStorage.setItem("harugom-reminder-enabled", String(reminderEnabled));
     localStorage.setItem("harugom-reminder-time", reminderTime);
@@ -81,6 +88,8 @@ export default function ServerApp() {
     setSelectedFood("");
     setLastReward(null);
     setEvolved(undefined);
+    setNewbornBearId("");
+    setNewbornName("");
     setDraft("");
     setPassword("");
     diaryKeys.current.clear();
@@ -234,6 +243,8 @@ export default function ServerApp() {
       });
       if (result.character.stage === "HUMAN") {
         setEvolved(result.character);
+        setNewbornBearId(result.newBear?.id ?? "");
+        setNewbornName("");
         go("evolution");
       } else {
         go("growth");
@@ -301,7 +312,7 @@ export default function ServerApp() {
             <span className="hero-art-note">일기 한 줄이 성장의 한 걸음이 돼요 ✦</span>
           </div>
           <div className="bear-summary">
-            <div><strong>우리 곰</strong><small>함께 채우는 21개의 하루</small></div>
+            <div><strong>{bear ? (localBearNames[bear.id] || "우리 곰") : "우리 곰"}</strong><small>함께 채우는 21개의 하루</small></div>
             <span className="stage-pill">{bear ? stageLabels[bear.stage] : "기다리는 중"}</span>
           </div>
           {bear && <Growth value={bear.feedingCount} onClick={() => navigate("growth")} />}
@@ -455,7 +466,10 @@ export default function ServerApp() {
           <Art kind="human" /><Card title="21개의 경험을 모았어요!">곰이 인간으로 성장했어요.</Card>
           {evolved && <Growth value={evolved.feedingCount} />}
           <Card green title="새로운 아기곰이 찾아왔어요">다음 곰과 함께 또 하루를 기록해요.</Card>
-          {action("새 아기곰 만나기", "home")}{action("캐릭터 도감", "collection", true)}
+          {newbornBearId
+            ? action("새 아기곰 이름 짓기", "bear-name")
+            : action("우리 곰 만나기", "home")}
+          {action("캐릭터 도감", "collection", true)}
         </>;
       case "collection": {
         const humans = characters.filter((item) => item.stage === "HUMAN");
@@ -467,6 +481,26 @@ export default function ServerApp() {
           {action("우리 곰", "home")}
         </>;
       }
+      case "bear-name":
+        return <>
+          <div className="egg-experience">
+            <GrowthScene growth={0} height={220} />
+            <h2>새로운 곰이 태어났어요!</h2>
+            <p>우리 곰에게 이름을 선물해 주세요.</p>
+          </div>
+          <div className="name-form">
+            <label className="field-label" htmlFor="server-bear-name">새 곰의 이름</label>
+            <input id="server-bear-name" className="field"
+              value={newbornName} maxLength={20} placeholder="예: 보리"
+              onChange={(event) => setNewbornName(event.target.value)} />
+            <p className="muted-note">현재 이름은 이 브라우저에만 저장돼요. 서버의 캐릭터 이름 변경 API는 미연동이에요.</p>
+          </div>
+          <Button disabled={!newbornName.trim()} onClick={() => {
+            setLocalBearNames((previous) => ({ ...previous, [newbornBearId]: newbornName.trim() }));
+            go("home");
+            void run(refreshHome);
+          }}>함께 시작하기</Button>
+        </>;
       case "reminders":
         return <>
           <div className="settings-explain">
