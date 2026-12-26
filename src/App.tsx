@@ -162,6 +162,10 @@ function App() {
   const [memorySettingsReturn, setMemorySettingsReturn] = useState(22);
   const [familyPick, setFamilyPick] = useState("");
   const [authPreview, setAuthPreview] = useState(false);
+  // Public demo tools are intentionally hidden by default, but can be enabled
+  // with ?demoTools=1 for a presenter. All demo data lives in this browser.
+  const showDemoTools = import.meta.env.DEV ||
+    new URLSearchParams(window.location.search).get("demoTools") === "1";
   const contentRef = useRef<HTMLElement>(null);
   const bearNameInputRef = useRef<HTMLInputElement>(null);
   useEffect(() => () => {
@@ -756,7 +760,7 @@ function App() {
               </button>
             </div>
             <div className="hero-art">
-              <GrowthScene growth={state.growth} height={260} />
+              <GrowthScene growth={state.growth} height={214} />
               <span className="hero-art-note">오늘의 기록이 {bearName}의 마음이 돼요 ✦</span>
             </div>
             <div className="bear-summary">
@@ -781,16 +785,33 @@ function App() {
           <>
             {diaryText(true)}
             <p className="muted-note">🌱 첫 일기에만 먹이 1개를 받을 수 있어요.</p>
-            <Button
-              disabled={!draft.trim()}
-              onClick={() => {
-                setRecommendedCategory(undefined);
-                setCategory(undefined);
-                go(state.aiAllowed ? 9 : 11);
-              }}
-            >
-              {state.aiAllowed ? "AI로 분석하기" : "카테고리 선택"}
-            </Button>
+            <div className="diary-actions">
+              <Button
+                disabled={!draft.trim()}
+                onClick={() => {
+                  setRecommendedCategory(undefined);
+                  setCategory(undefined);
+                  // Explicit action opts this diary into an AI request.
+                  go(9);
+                }}
+              >
+                ✨ AI에게 경험 추천받기
+              </Button>
+              <Button
+                secondary
+                disabled={!draft.trim()}
+                onClick={() => {
+                  setRecommendedCategory(undefined);
+                  setCategory(undefined);
+                  go(11);
+                }}
+              >
+                내가 직접 선택하기
+              </Button>
+            </div>
+            <p className="muted-note center-note">
+              AI 추천을 누르면 작성한 일기 내용이 Gemini로 전송돼요.
+            </p>
           </>
         );
       case 9:
@@ -813,10 +834,11 @@ function App() {
               <span className="eyebrow">{page === 10 ? "✦ AI가 추천한 오늘의 경험" : "오늘의 경험"}</span>
               <strong>{category ? category + " · " + experienceMeaning[category] : "가장 기억에 남는 순간은?"}</strong>
               <p>오늘의 마음에 가장 가까운 도장을 선택해 주세요.</p>
+              <p className="muted-note">도장은 경험을 뜻해요. 마늘·쑥 먹이는 저장 후 받아요.</p>
             </div>
             {categoryChoices()}
             <Button disabled={!category} onClick={saveDiary}>일기 저장하기</Button>
-            <p className="muted-note center-note">AI 추천은 언제든 직접 바꿀 수 있어요.</p>
+            <p className="muted-note center-note">{page === 10 ? "AI 추천이 달라도 직접 바꿀 수 있어요." : "선택한 경험에 맞춰 일기를 기록해요."}</p>
           </>
         );
       case 12:
@@ -1454,12 +1476,12 @@ function App() {
           ))}
         </nav>}
       </main>
-      {import.meta.env.DEV && (
+      {showDemoTools && (
         <aside className="preview">
-          <h2>하루곰 · UI 미리보기</h2>
+          <h2>하루곰 · 시연 도구</h2>
           <p>
-            로컬 데이터만 사용하는 개발용 화면입니다. 피그마 화면 38개와 인증 UI
-            2개를 확인할 수 있어요. 인증 화면에서는 테스트용 정보만 입력해 주세요.
+            시연을 위한 기능이에요. 이 브라우저에 저장된 데모 기록만 변경돼요.
+            개인정보가 아닌 가상 기록으로 테스트해 주세요.
           </p>
           <label htmlFor="screen-select">화면 바로가기</label>
           <select
@@ -1538,12 +1560,16 @@ function App() {
             >
               가상 일기 5개 + 진화 직전
             </Button>
-            <Button secondary onClick={reset}>
+            <Button secondary onClick={() => {
+              if (window.confirm("이 브라우저의 하루곰 데모 일기, 성장 기록, 기억을 모두 초기화할까요? 되돌릴 수 없어요.")) {
+                reset();
+              }
+            }}>
               데모 데이터 초기화
             </Button>
           </details>
           <small>
-            {authPreview ? "인증 화면 체험 완료 · " : ""}서버 API 연결 전
+            {authPreview ? "인증 화면 체험 완료 · " : ""}공개 데모 · 데이터는 이 브라우저에 저장
           </small>
         </aside>
       )}
