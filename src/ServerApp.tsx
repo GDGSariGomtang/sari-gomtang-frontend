@@ -8,13 +8,14 @@ import { categoryLabels, foodLabel, hasSession, seoulToday, server, stageLabels 
 import type { Bear, Profile, Reward, ServerCategory, ServerDiary } from "./services/server";
 
 type Page = "intro" | "login" | "signup" | "home" | "diaries" | "write" | "category" |
-  "reward" | "detail" | "edit" | "delete" | "food" | "growth" | "evolution" | "collection" | "settings";
+  "reward" | "detail" | "edit" | "delete" | "food" | "growth" | "evolution" | "collection" | "settings" | "reminders" | "memory-settings";
 const categories = Object.keys(categoryLabels) as ServerCategory[];
 const pageTitles: Record<Page, string> = {
   intro: "처음 만나는 하루곰", login: "로그인", signup: "회원가입", home: "우리 곰",
   diaries: "일기 보관함", write: "일기 쓰기", category: "오늘의 경험 선택", reward: "오늘의 기록을 남겼어요",
   detail: "일기 상세", edit: "일기 수정", delete: "일기 삭제", food: "먹이 가방", growth: "성장 단계",
   evolution: "인간으로 성장했어요!", collection: "캐릭터 도감", settings: "설정",
+  reminders: "알림 설정", "memory-settings": "기억 회상 설정",
 };
 function upsert<T extends { id: string }>(items: T[], item: T) {
   return [...items.filter((old) => old.id !== item.id), item];
@@ -38,6 +39,11 @@ export default function ServerApp() {
   const [selectedDiary, setSelectedDiary] = useState<ServerDiary>();
   const [selectedFood, setSelectedFood] = useState("");
   const [feedConfirmOpen, setFeedConfirmOpen] = useState(false);
+  const [reminderEnabled, setReminderEnabled] = useState(() => localStorage.getItem("harugom-reminder-enabled") === "true");
+  const [reminderTime, setReminderTime] = useState(() => {
+    const time = localStorage.getItem("harugom-reminder-time") || "21:00";
+    return /^([01]\\d|2[0-3]):[0-5]\\d$/.test(time) ? time : "21:00";
+  });
   const [lastReward, setLastReward] = useState<Reward | null>(null);
   const [evolved, setEvolved] = useState<Bear>();
   const [draft, setDraft] = useState("");
@@ -54,6 +60,10 @@ export default function ServerApp() {
 
   const bear = characters.find((item) => item.stage !== "HUMAN" && item.stage !== "EGG");
   const food = rewards.find((item) => item.id === selectedFood) ?? rewards[0];
+  useEffect(() => {
+    localStorage.setItem("harugom-reminder-enabled", String(reminderEnabled));
+    localStorage.setItem("harugom-reminder-time", reminderTime);
+  }, [reminderEnabled, reminderTime]);
 
   function go(next: Page) {
     setPage(next);
@@ -457,8 +467,54 @@ export default function ServerApp() {
           {action("우리 곰", "home")}
         </>;
       }
+      case "reminders":
+        return <>
+          <div className="settings-explain">
+            <strong>나에게 편한 기록 시간</strong>
+            <p>원하는 시간을 설정해 두고 하루를 돌아봐요.</p>
+          </div>
+          <div className="time-setting">
+            <label htmlFor="server-reminder-time">하루 기록 알림</label>
+            <div className="time-control">
+              <input id="server-reminder-time" type="time" className="field"
+                value={reminderTime}
+                onChange={(event) => {
+                  if (/^([01]\\d|2[0-3]):[0-5]\\d$/.test(event.target.value)) {
+                    setReminderTime(event.target.value);
+                    setReminderEnabled(true);
+                  }
+                }} />
+              <button className={"reminder-toggle " + (reminderEnabled ? "enabled" : "")}
+                aria-pressed={reminderEnabled} onClick={() => setReminderEnabled(!reminderEnabled)}>
+                {reminderEnabled ? "사용 중" : "알림 꺼짐"}
+              </button>
+            </div>
+            <p className="muted-note">{reminderEnabled
+              ? "매일 " + reminderTime + "에 기록하도록 설정했어요."
+              : "원하는 시간을 선택하고 알림을 켜 주세요."}</p>
+          </div>
+          <p className="muted-note">현재는 이 브라우저에 시간만 저장돼요. 실제 기기 알림 발송은 아직 연결되지 않았어요.</p>
+          {action("설정 마치기", "settings")}
+        </>;
+      case "memory-settings":
+        return <>
+          <div className="settings-explain">
+            <strong>내 기록으로 남기는 기억</strong>
+            <p>인간 캐릭터는 내가 허용한 일기만 기억해야 해요.</p>
+          </div>
+          <div className="empty-note">
+            <span aria-hidden="true">🔐</span>
+            <strong>서버 연동을 준비하고 있어요</strong>
+            <small>일기별 기억 선택과 회상 권한은 아직 서버 기능이 연결되지 않았어요. 데모에서 작동을 확인할 수 있어요.</small>
+          </div>
+          {action("설정으로 돌아가기", "settings")}
+        </>;
       case "settings":
         return <>
+          <div className="setting-links">
+            <button onClick={() => go("reminders")}><span>◷</span><strong>알림 설정</strong><small>시간 직접 선택</small><b>›</b></button>
+            <button onClick={() => go("memory-settings")}><span>✦</span><strong>기억 사용 설정</strong><small>회상 데이터 관리</small><b>›</b></button>
+          </div>
           <Card title="내 계정">{profile?.email ?? "회원 정보를 불러오지 못했어요."}</Card>
           <Button disabled={busy} onClick={() => void run(async () => {
             await server.logout();
