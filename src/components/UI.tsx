@@ -54,15 +54,24 @@ export function Stamp({
     />
   );
 }
-export function FoodIcon({ kind }: { kind: "마늘" | "쑥" }) {
+export function FoodIcon({
+  kind,
+  category = "햇살",
+  size = 60,
+}: {
+  kind: "마늘" | "쑥";
+  category?: Category;
+  size?: number;
+}) {
   return kind === "마늘" ? (
-    <Stamp category="햇살" size={60} />
+    <Stamp category={category} size={size} />
   ) : (
     <img
+      className="food-art"
       src={import.meta.env.BASE_URL + "assets/" + assets.food}
-      width={66}
-      height={68}
-      alt="쑥"
+      width={size}
+      height={size}
+      alt={category + " 쑥"}
     />
   );
 }

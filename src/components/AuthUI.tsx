@@ -25,7 +25,7 @@ export function WelcomeScreen({
 }) {
   return (
     <div className="auth-layout welcome-layout">
-      <Heading title="처음 만나는 하루곰" subtitle="일기로 곰을 사람으로" />
+      <Heading title="하루곰" subtitle="하루 한 줄, 곰과 함께 자라요." />
       <BearFootprint />
       <div className="auth-actions">
         <Button onClick={onStart} disabled={busy}>시작하기</Button>

@@ -32,3 +32,22 @@ export async function recommendAiCategory(
 
   return (data as { category: Category }).category;
 }
+
+// 서버 경유: Gemini API 키는 브라우저로 전달하지 않습니다.
+export async function generateAiMemory(
+  diary: { id:string; date:string; category: Category; content:string },
+  bearName:string, signal?:AbortSignal,
+): Promise<string> {
+  const response = await fetch("/api/ai/memory", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ diary, bearName }), signal,
+  });
+  if(!response.ok) throw new Error("AI 기억 생성 요청에 실패했어요.");
+  const data: unknown = await response.json();
+  if(!data || typeof data !== "object" || !("memory" in data) ||
+     typeof (data as {memory?:unknown}).memory !== "string" ||
+     !(data as {memory:string}).memory.trim())
+    throw new Error("AI가 올바른 기억을 보내지 않았어요.");
+  return (data as {memory:string}).memory.trim();
+}
