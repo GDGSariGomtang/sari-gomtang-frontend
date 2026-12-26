@@ -1104,7 +1104,7 @@ function App() {
                   }}>
                     <div className="character-icon"><Stamp category={item.category} size={48} /></div>
                     <strong>{item.name}</strong>
-                    <span>{item.category}의 마음{item.secondaryCategory ? " · " + item.secondaryCategory + "의 마음" : ""}</span>
+                    <span>{item.category} · {item.secondaryCategory ?? "성장 완료"}</span>
                   </button>
                 ))}
               </div>
@@ -1130,10 +1130,12 @@ function App() {
               <p>{residents.length ? "함께 자란 친구들이 살고 있어요." : "아직 집이 조용해요. 첫 친구를 맞이해 볼까요?"}</p>
               <div className="family-portraits">
                 {residents.length ? residents.map((item) => (
-                  <div className="family-resident" key={item.id}>
+                  <button type="button" className="family-resident" key={item.id}
+                    onClick={() => { setSelectedCharacterId(item.id); setMemoryIndex(0); go(22); }}>
                     <div className="resident-avatar"><Stamp category={item.category} size={44} /></div>
                     <strong>{item.name}</strong>
-                  </div>
+                    <small>기억 듣기 ›</small>
+                  </button>
                 )) : <span className="family-vacant">🌿 곰이 인간이 되면 이곳으로 초대할 수 있어요</span>}
               </div>
             </div>
