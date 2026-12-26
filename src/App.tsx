@@ -126,6 +126,7 @@ function App() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [month, setMonth] = useState(() => new Date());
+  const [selectedCalendarDate, setSelectedCalendarDate] = useState(today);
   const [memoryIndex, setMemoryIndex] = useState(0);
   const [memoryLoading, setMemoryLoading] = useState(false);
   const [memoryError, setMemoryError] = useState("");
@@ -184,7 +185,10 @@ function App() {
     return () => window.removeEventListener("hashchange", handle);
   }, []);
   useEffect(() => {
-    if (page === 7) setMonth(new Date());
+    if (page === 7) {
+      setMonth(new Date());
+      setSelectedCalendarDate(today());
+    }
   }, [page]);
 
   function go(next: number) {
@@ -314,6 +318,7 @@ function App() {
     setMemoryIndex(0);
     setFamilyPick("");
     setMonth(new Date());
+    setSelectedCalendarDate(today());
     setSelectedId(undefined);
     setCategory(undefined);
     setLastFood(undefined);
@@ -389,57 +394,56 @@ function App() {
     </>
   );
   function renderCalendar() {
-    const year = month.getFullYear(),
-      m = month.getMonth();
-    const first = new Date(year, m, 1).getDay(),
-      count = new Date(year, m + 1, 0).getDate();
+    const year = month.getFullYear();
+    const m = month.getMonth();
+    const first = new Date(year, m, 1).getDay();
+    const count = new Date(year, m + 1, 0).getDate();
+    const prefix = [year, String(m + 1).padStart(2, "0")].join("-");
+    const monthlyDiaries = state.diaries.filter((item) => item.date.startsWith(prefix));
+    const selectedDateDiaries = monthlyDiaries.filter(
+      (item) => item.date === selectedCalendarDate,
+    );
+    const changeMonth = (delta: number) => {
+      const next = new Date(year, m + delta, 1);
+      setMonth(next);
+      setSelectedCalendarDate([
+        next.getFullYear(),
+        String(next.getMonth() + 1).padStart(2, "0"),
+        "01",
+      ].join("-"));
+    };
     return (
       <>
         <div className="calendar">
           <div className="calendar-head">
-            <button
-              aria-label="이전 달"
-              onClick={() => setMonth(new Date(year, m - 1, 1))}
-            >
-              ‹
-            </button>
-            <strong>
-              {year}년 {m + 1}월
-            </strong>
-            <button
-              aria-label="다음 달"
-              onClick={() => setMonth(new Date(year, m + 1, 1))}
-            >
-              ›
-            </button>
+            <button aria-label="이전 달" onClick={() => changeMonth(-1)}>‹</button>
+            <strong>{year}년 {m + 1}월</strong>
+            <button aria-label="다음 달" onClick={() => changeMonth(1)}>›</button>
           </div>
           <div className="calendar-grid">
             {["일", "월", "화", "수", "목", "금", "토"].map((day) => (
-              <span key={day} className="weekday">
-                {day}
-              </span>
+              <span key={day} className="weekday">{day}</span>
             ))}
             {Array.from({ length: first }, (_, index) => (
               <span key={"blank" + index} />
             ))}
             {Array.from({ length: count }, (_, index) => {
-              const day = index + 1,
-                date = [
-                  year,
-                  String(m + 1).padStart(2, "0"),
-                  String(day).padStart(2, "0"),
-                ].join("-");
-              const diary = state.diaries.find((item) => item.date === date);
+              const day = index + 1;
+              const date = prefix + "-" + String(day).padStart(2, "0");
+              const diary = monthlyDiaries.find((item) => item.date === date);
               return (
                 <button
+                  type="button"
                   key={day}
                   className={
                     "day " +
                     (diary ? "recorded " : "") +
-                    (date === today() ? "today" : "")
+                    (date === today() ? "today " : "") +
+                    (date === selectedCalendarDate ? "chosen" : "")
                   }
-                  aria-label={date}
-                  onClick={() => (diary ? openDiary(diary) : go(38))}
+                  aria-label={date + (diary ? " 일기 있음" : "")}
+                  aria-pressed={date === selectedCalendarDate}
+                  onClick={() => setSelectedCalendarDate(date)}
                 >
                   {day}
                   {diary && <Stamp category={diary.category} size={23} />}
@@ -448,26 +452,42 @@ function App() {
             })}
           </div>
         </div>
-        {state.diaries.length ? (
-          state.diaries
-            .filter((item) =>
-              item.date.startsWith(year + "-" + String(m + 1).padStart(2, "0")),
-            )
-            .map((item) => (
-              <Card
-                key={item.id}
-                title={item.date + " · " + item.category + "의 하루"}
-                onClick={() => openDiary(item)}
-              >
-                {item.content.slice(0, 70)}
-              </Card>
-            ))
+        <div className="archive-head">
+          <strong>{selectedCalendarDate.startsWith(prefix)
+            ? selectedCalendarDate.slice(5).replace("-", "월 ") + "일"
+            : "날짜를 선택해 주세요"}</strong>
+          <span>{selectedDateDiaries.length ? selectedDateDiaries.length + "개의 일기" : "비어 있는 하루"}</span>
+        </div>
+        {selectedDateDiaries.length ? (
+          selectedDateDiaries.map((item) => (
+            <Card
+              key={item.id}
+              title={item.category + " · 오늘의 기억"}
+              onClick={() => openDiary(item)}
+            >
+              {item.content.length > 75 ? item.content.slice(0, 75) + "…" : item.content}
+            </Card>
+          ))
         ) : (
-          <Card title="아직 일기가 없어요" onClick={() => go(38)}>
-            첫 번째 하루를 적어 볼까요?
-          </Card>
+          <div className="hint-pill">
+            🌱 아직 이 날짜에 남긴 기록이 없어요.
+          </div>
         )}
-        <Button onClick={newDiary}>일기 쓰기</Button>
+        {monthlyDiaries.length > selectedDateDiaries.length && (
+          <details className="diary-archive">
+            <summary>
+              <strong>이달의 다른 일기</strong>
+              <span>{monthlyDiaries.length}개 보기 ⌄</span>
+            </summary>
+            {monthlyDiaries.map((item) => (
+              <Card key={item.id} title={item.date.slice(5).replace("-", "/") + " · " + item.category}
+                onClick={() => openDiary(item)}>
+                {item.content.slice(0, 55)}{item.content.length > 55 ? "…" : ""}
+              </Card>
+            ))}
+          </details>
+        )}
+        <Button onClick={newDiary}>✎ 오늘 일기 쓰기</Button>
       </>
     );
   }
