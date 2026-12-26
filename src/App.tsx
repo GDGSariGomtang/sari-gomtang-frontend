@@ -158,6 +158,7 @@ function App() {
   const [memoryLoading, setMemoryLoading] = useState(false);
   const [memoryError, setMemoryError] = useState("");
   const [memoryRetry, setMemoryRetry] = useState(0);
+  const [memorySettingsReturn, setMemorySettingsReturn] = useState(22);
   const [familyPick, setFamilyPick] = useState("");
   const [authPreview, setAuthPreview] = useState(false);
   const contentRef = useRef<HTMLElement>(null);
@@ -388,6 +389,7 @@ function App() {
     setPassword("");
     setRecommendedCategory(undefined);
     setMemoryIndex(0);
+    setMemorySettingsReturn(22);
     setFamilyPick("");
     setMonth(new Date());
     setSelectedCalendarDate(today());
@@ -1007,7 +1009,7 @@ function App() {
               </Button>
             )}
             <div className="row">
-              {button("기억 설정", 24, true)}
+              <Button secondary onClick={() => { setMemorySettingsReturn(22); go(24); }}>기억 설정</Button>
               {state.growth >= 21 && button("새로운 알", 25, true)}
             </div>
           </>
@@ -1056,7 +1058,7 @@ function App() {
               </div>
             ) : <p className="muted-note">아직 작성한 일기가 없어요.</p>}
             <p className="muted-note">기억 회상을 끄면 저장된 회상 문장이 삭제돼요. 일기 원본은 그대로 남아요.</p>
-            <Button onClick={() => go(22)}>설정 마치기</Button>
+            <Button onClick={() => go(memorySettingsReturn)}>설정 마치기</Button>
           </>
         );
       case 25:
@@ -1256,7 +1258,7 @@ function App() {
             <div className="setting-links">
               <button onClick={() => go(4)}><span>☺</span><strong>내 프로필</strong><small>별명과 캐릭터</small><b>›</b></button>
               <button onClick={() => go(35)}><span>▤</span><strong>일기와 개인정보</strong><small>기록 및 동의</small><b>›</b></button>
-              <button onClick={() => go(24)}><span>✦</span><strong>기억 회상 설정</strong><small>회상에 사용할 일기</small><b>›</b></button>
+              <button onClick={() => { setMemorySettingsReturn(33); go(24); }}><span>✦</span><strong>기억 회상 설정</strong><small>회상에 사용할 일기</small><b>›</b></button>
               <button onClick={() => go(34)}><span>◷</span><strong>알림 설정</strong><small>기록 알림</small><b>›</b></button>
             </div>
             <Button secondary onClick={() => { setAuthPreview(false); go(39); }}>로그아웃 화면</Button>
