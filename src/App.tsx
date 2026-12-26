@@ -605,26 +605,32 @@ function App() {
         return (
           <>
             <div className="hero-label">
-              <span>🌱 {bearName}의 하루</span>
-              <button
-                className="balance"
-                aria-label="먹이 가방"
-                onClick={() => go(17)}
-              >
-                <Stamp category="햇살" size={44} />
+              <div className="home-greeting">
+                <span className="eyebrow">오늘도 반가워요 🌿</span>
+                <strong>{bearName}의 작은 하루</strong>
+              </div>
+              <button className="balance" aria-label="먹이 가방" onClick={() => go(17)}>
+                <Stamp category="햇살" size={38} />
                 {state.food.length}
               </button>
             </div>
-            <Art kind={state.growth >= 21 ? "human" : "bear"} height={291} />
-            <Card title={bearName + " · " + stageName(state.growth)}>
-              내가 쓴 하루가 {bearName}의 기억이 돼요.
-            </Card>
+            <div className="hero-art">
+              <Art kind={state.growth >= 21 ? "human" : "bear"} height={260} />
+              <span className="hero-art-note">오늘의 기록이 {bearName}의 마음이 돼요 ✦</span>
+            </div>
+            <div className="bear-summary">
+              <div>
+                <strong>{bearName}</strong>
+                <small>함께 채우는 21개의 하루</small>
+              </div>
+              <span className="stage-pill">{stageName(state.growth)}</span>
+            </div>
             <Growth value={state.growth} onClick={() => go(19)} />
             <div className="row">
-              <Button onClick={newDiary}>일기 쓰기</Button>
+              <Button onClick={newDiary}>✎ 일기 쓰기</Button>
               {button("먹이 주기", 17, true)}
             </div>
-            {state.growth >= 21 && button("성장한 인간 만나기", 21)}
+            {state.growth >= 21 && button("✦ 기억 들어보기", 22)}
           </>
         );
       case 7:
@@ -633,7 +639,7 @@ function App() {
         return (
           <>
             {diaryText(true)}
-            <Card title="보상 안내">하루 첫 일기만 마늘/쑥 1개 지급</Card>
+            <div className="hint-pill">🌱 하루 첫 일기에만 먹이를 하나 받아요.</div>
             <Button
               disabled={!draft.trim()}
               onClick={() => {
@@ -669,13 +675,14 @@ function App() {
                 : "오늘의 경험을 선택해 주세요"}
             >
               {page === 10
-                ? "AI가 일기에서 중심이 되는 경험을 추천했어요. 마음에 들지 않으면 다른 카테고리로 변경해도 돼요."
-                : "오늘의 경험을 고르고 기록해요."}
+                ? "오늘의 가장 큰 순간을 골랐어요. 다르게 느꼈다면 바꿔도 돼요."
+                : "가장 마음에 남는 경험 하나를 골라 주세요."}
             </Card>
             {categoryChoices()}
-            {cards(1)}
-            <Button disabled={!category} onClick={saveDiary}>{category ? category + "로 확정하기" : "카테고리 선택 후 확정"}</Button>
-            {page === 10 && button("카테고리 변경", 11, true)}
+            <div className="hint-pill">✦ 기쁨도 속상함도 모두 성장의 재료가 돼요.</div>
+            <Button disabled={!category} onClick={saveDiary}>
+              {category ? category + "로 일기 저장" : "경험 선택 후 저장"}
+            </Button>
           </>
         );
       case 12:
@@ -686,13 +693,11 @@ function App() {
               {lastFood && <FoodIcon kind={lastFood.kind} />}
               {rewardCategory && <Stamp category={rewardCategory} size={40} />}
               <strong>
-                {lastFood
-                  ? lastFood.category + " " + lastFood.kind + " · 1개"
-                  : "오늘의 작은 선물"}
+                {lastFood ? lastFood.category + " " + lastFood.kind + " · 1개" : "오늘의 작은 선물"}
               </strong>
             </div>
-            {art()}
-            {cards()}
+            <Art kind="bear" height={205} />
+            <div className="hint-pill">🎁 오늘의 첫 기록을 축하해요. 다음 기록도 자유롭게 남겨요!</div>
             {button(screen!.action!, defaultNext[page])}
           </>
         );
@@ -793,57 +798,81 @@ function App() {
       case 21:
         return (
           <>
-            {art()}
-            <Card title={bearName + " · 인간으로 성장했어요!"}>
-              21개의 경험이 모여 태어난 친구예요.
+            <Art kind="human" height={255} />
+            <Card title={bearName + "이 사람이 되었어요!"}>
+              함께 기록한 하루들이 소중한 기억으로 남았어요.
             </Card>
-            <Card title="나의 경험">
-              내 일기에서 배우고 기억한 순간들이 모였어요.
-            </Card>
-            {button(page === 20 ? bearName + " 만나기" : screen!.action!, defaultNext[page])}
+            {button(page === 20 ? bearName + " 만나기" : "✦ 기억 들어보기", defaultNext[page])}
             {page === 21 && button("새로운 알 받기", 25, true)}
           </>
         );
       case 22: {
         const evolved = state.growth >= 21 || state.characters.length > 0;
+        const activeMemoryIndex = memoryDiaries.length
+          ? memoryIndex % memoryDiaries.length
+          : 0;
         return (
           <>
-            {art()}
-            <Card title={bearName + "의 이야기"}>
-              {!evolved
-                ? "곰이 인간으로 성장하면 과거 일기를 기억해요."
-                : !state.memoryAllowed
-                  ? "기억 사용 설정을 켜면 회상할 수 있어요."
-                  : !memory
-                    ? "기억 사용을 허용한 일기가 아직 없어요."
-                    : state.memoryCache?.[memory.id]
-                      ? state.memoryCache[memory.id]
-                      : memoryLoading
-                        ? "그날의 기록을 떠올리고 있어요…"
-                        : memoryError || "그날의 기억을 준비하고 있어요."}
-            </Card>
-            {memory && state.memoryAllowed && evolved && (
-              <Card title={"출처: " + memory.date + " 일기"} onClick={() => {
-                setSelectedId(memory.id);
-                go(23);
-              }}>
-                실제 기록에서 생성한 회상 · 눌러서 원본 확인
-              </Card>
+            <Art kind="human" height={194} />
+            {evolved && state.memoryAllowed && memoryDiaries.length > 0 && (
+              <>
+                <span className="memory-kicker">✦ 다시 만나는 하루 · {memoryDiaries.length}개의 기록</span>
+                <div className="memory-picker" role="group" aria-label="기억 선택">
+                  {memoryDiaries.map((item, index) => (
+                    <button
+                      key={item.id}
+                      type="button"
+                      className={"memory-chip " + (activeMemoryIndex === index ? "is-active" : "")}
+                      aria-pressed={activeMemoryIndex === index}
+                      onClick={() => {
+                        setMemoryError("");
+                        setMemoryIndex(index);
+                      }}
+                    >
+                      <Stamp category={item.category} size={29} />
+                      <span>{item.date.slice(5).replace("-", "/")}</span>
+                    </button>
+                  ))}
+                </div>
+              </>
+            )}
+            <div className="memory-story" aria-live="polite">
+              <strong>{bearName}이 들려주는 이야기</strong>
+              <p>
+                {!evolved
+                  ? "곰이 인간으로 성장하면 함께한 하루들을 기억해요."
+                  : !state.memoryAllowed
+                    ? "기억 사용 설정을 켜면 이야기를 들을 수 있어요."
+                    : !memory
+                      ? "아직 함께 떠올릴 기록이 없어요."
+                      : state.memoryCache?.[memory.id]
+                        ? state.memoryCache[memory.id]
+                        : memoryLoading
+                          ? "그날의 기록을 천천히 떠올리고 있어요…"
+                          : memoryError || "기억을 준비하고 있어요."}
+              </p>
+            </div>
+            {memory && evolved && state.memoryAllowed && (
+              <button
+                type="button"
+                className="memory-source"
+                onClick={() => {
+                  setSelectedId(memory.id);
+                  go(23);
+                }}
+              >
+                ↗ {memory.date} 기록 다시 읽기
+              </button>
             )}
             {memoryError && memory && evolved && (
-              <Button onClick={() => setMemoryRetry((v) => v + 1)}>다시 시도하기</Button>
+              <Button onClick={() => setMemoryRetry((value) => value + 1)}>
+                다시 시도하기
+              </Button>
             )}
-            <Button
-              disabled={!evolved || memoryDiaries.length < 2 || memoryLoading}
-              onClick={() => {
-                setMemoryError("");
-                setMemoryIndex((index) => index + 1);
-              }}
-            >
-              다른 기억 보기
-            </Button>
-            {button("기억 사용 설정", 24, true)}
-            {button("새로운 알", 25, true)}
+            <div className="row">
+              {button("기억 설정", 24, true)}
+              {button("새로운 알", 25, true)}
+            </div>
           </>
         );
       }
