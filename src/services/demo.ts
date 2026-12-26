@@ -69,7 +69,7 @@ export const emptyPersonality = (): Record<Category, number> => ({
   햇살: 0, 달빛: 0, 지혜: 0, 용기: 0, 사랑: 0,
 });
 export const validReminderTime = (value: string) =>
-  /^([01]\\d|2[0-3]):[0-5]\\d$/.test(value);
+  /^([01]\d|2[0-3]):[0-5]\d$/.test(value);
 export const initialState: DemoState = {
   nickname: "",
   bearName: "",
