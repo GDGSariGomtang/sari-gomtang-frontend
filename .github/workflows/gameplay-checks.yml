@@ -1,7 +1,7 @@
 name: Gameplay quality checks
 on:
   push:
-    branches: [feat/gameplay-personalization]
+    branches: [feat/gameplay-personalization, feat/vercel-demo-deploy]
   pull_request:
 
 jobs:
@@ -23,3 +23,5 @@ jobs:
         run: npm run build
       - name: Gameplay regression tests
         run: npm run test:gameplay
+      - name: Deployed AI route tests
+        run: node --test tests/deploy-ai.test.mjs
