@@ -144,6 +144,7 @@ function App() {
   const feedingTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [selectedCharacterId, setSelectedCharacterId] = useState<string>();
   const [nickname, setNickname] = useState(state.nickname);
+  const [editingProfile, setEditingProfile] = useState(false);
   const [newBearName, setNewBearName] = useState("");
   const bearName = state.bearName.trim() || DEFAULT_BEAR_NAME;
   const memoryCharacter = state.characters.find((item) => item.id === selectedCharacterId)
@@ -404,6 +405,7 @@ function App() {
     setSelectedCharacterId(undefined);
     setNewBearName("");
     setNickname("");
+    setEditingProfile(false);
     setAuthPreview(false);
     go(1);
   }
@@ -727,13 +729,16 @@ function App() {
               onClick={() => {
                 if (page === 4) {
                   patch({ nickname: nickname.trim() });
-                  go(5);
+                  if (editingProfile) {
+                    setEditingProfile(false);
+                    go(33);
+                  } else go(5);
                 } else {
                   go(6);
                 }
               }}
             >
-              {page === 4 ? "다음" : "함께 시작하기"}
+              {page === 4 ? (editingProfile ? "별명 저장하기" : "다음") : "함께 시작하기"}
             </Button>
           </>
         );
@@ -1256,7 +1261,7 @@ function App() {
         return (
           <>
             <div className="setting-links">
-              <button onClick={() => go(4)}><span>☺</span><strong>내 프로필</strong><small>별명과 캐릭터</small><b>›</b></button>
+              <button onClick={() => { setNickname(state.nickname); setEditingProfile(true); go(4); }}><span>☺</span><strong>내 프로필</strong><small>별명 변경</small><b>›</b></button>
               <button onClick={() => go(35)}><span>▤</span><strong>일기와 개인정보</strong><small>기록 및 동의</small><b>›</b></button>
               <button onClick={() => { setMemorySettingsReturn(33); go(24); }}><span>✦</span><strong>기억 회상 설정</strong><small>회상에 사용할 일기</small><b>›</b></button>
               <button onClick={() => go(34)}><span>◷</span><strong>알림 설정</strong><small>기록 알림</small><b>›</b></button>
