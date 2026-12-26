@@ -12,11 +12,14 @@ import {
   Heading,
   Stamp,
 } from "./components/UI";
+import { GrowthScene } from "./components/GrowthScene";
 import {
   addDiary,
   categories,
   DEFAULT_BEAR_NAME,
   feedBear,
+  emptyPersonality,
+  validReminderTime,
   initialState,
   loadDemo,
   persistDemo,
@@ -137,10 +140,13 @@ function App() {
   const [lastFood, setLastFood] = useState<Food>();
   const [feedingOpen, setFeedingOpen] = useState(false);
   const [feedingToast, setFeedingToast] = useState("");
+  const [feedingAnimation, setFeedingAnimation] = useState(false);
+  const [selectedCharacterId, setSelectedCharacterId] = useState<string>();
   const [nickname, setNickname] = useState(state.nickname);
   const bearName = state.bearName.trim() || DEFAULT_BEAR_NAME;
-  // 새로운 알에서 태어난 곰과 이미 인간이 된 캐릭터의 이름은 구분합니다.
-  const memoryBearName = state.characters[state.characters.length - 1]?.name ?? bearName;
+  const memoryCharacter = state.characters.find((item) => item.id === selectedCharacterId)
+    ?? state.characters[state.characters.length - 1];
+  const memoryBearName = memoryCharacter?.name ?? bearName;
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
@@ -156,10 +162,14 @@ function App() {
   const bearNameInputRef = useRef<HTMLInputElement>(null);
   const selectedDiary =
     state.diaries.find((item) => item.id === selectedId) ?? state.diaries[0];
-  const memoryDiaries = state.memoryAllowed
-    ? state.diaries.filter((item) => item.memoryAllowed)
+  const characterDiaryIds = memoryCharacter?.diaryIds ?? [];
+  const memoryDiaries = state.memoryAllowed && memoryCharacter
+    ? state.diaries.filter((item) =>
+      item.memoryAllowed && characterDiaryIds.includes(item.id))
     : [];
   const memory = memoryDiaries[memoryIndex % Math.max(memoryDiaries.length, 1)];
+  const memoryKey = memoryCharacter && memory
+    ? memoryCharacter.id + ":" + memory.id : "";
   const availableFood =
     state.food.find((item) => item.id === selectedFood) ?? state.food[0];
   const screen = screens.find((item) => item.id === page);
@@ -180,14 +190,16 @@ function App() {
       // 기억 동의 철회 시 캐시 삭제. 수정/삭제된 일기의 캐시도 제거.
       if (values.memoryAllowed === false) return { ...next, memoryCache: {} };
       if (values.diaries) {
-        const cache: Record<string, string> = {};
-        for (const old of previous.diaries) {
-          const updated = values.diaries.find((d) => d.id === old.id);
-          if (updated && updated.content === old.content && updated.date === old.date &&
-              updated.memoryAllowed === old.memoryAllowed && previous.memoryCache?.[old.id])
-            cache[old.id] = (previous.memoryCache ?? {})[old.id];
-        }
-        next.memoryCache = cache;
+        const validIds = new Set(previous.diaries.filter((old) => {
+          const updated = values.diaries?.find((d) => d.id === old.id);
+          return updated && updated.content === old.content
+            && updated.date === old.date
+            && updated.memoryAllowed && old.memoryAllowed;
+        }).map((item) => item.id));
+        next.memoryCache = Object.fromEntries(
+          Object.entries(previous.memoryCache ?? {}).filter(([cacheKey]) =>
+            validIds.has(cacheKey.slice(cacheKey.lastIndexOf(":") + 1)))
+        );
       }
       return next;
     });
@@ -247,8 +259,8 @@ function App() {
   useEffect(() => {
     const diary = memory;
     const evolved = state.growth >= 21 || state.characters.length > 0;
-    if (page !== 22 || !evolved || !state.memoryAllowed ||
-        !diary?.memoryAllowed || state.memoryCache?.[diary.id]) return;
+    if (page !== 22 || !evolved || !memoryCharacter || !state.memoryAllowed ||
+        !diary?.memoryAllowed || state.memoryCache?.[memoryKey]) return;
 
     const controller = new AbortController();
     setMemoryError("");
@@ -262,7 +274,7 @@ function App() {
             item.id === diary.id && item.content === diary.content &&
             item.date === diary.date && item.memoryAllowed);
           return stillValid
-            ? { ...previous, memoryCache: { ...(previous.memoryCache ?? {}), [diary.id]: text } }
+            ? { ...previous, memoryCache: { ...(previous.memoryCache ?? {}), [memoryKey]: text } }
             : previous;
         });
       })
@@ -274,7 +286,7 @@ function App() {
     return () => controller.abort();
   }, [page, memory?.id, memory?.content, memory?.date,
       state.memoryAllowed, state.growth, state.characters.length,
-      state.memoryCache, memoryBearName, memoryRetry]);
+      state.memoryCache, memoryBearName, memoryCharacter?.id, memoryKey, memoryRetry]);
 
   function newDiary() {
     setDraft("");
@@ -920,8 +932,8 @@ function App() {
                     ? "기억 사용 설정을 켜면 이야기를 들을 수 있어요."
                     : !memory
                       ? "아직 함께 떠올릴 기록이 없어요."
-                      : state.memoryCache?.[memory.id]
-                        ? state.memoryCache[memory.id]
+                      : state.memoryCache?.[memoryKey]
+                        ? state.memoryCache[memoryKey]
                         : memoryLoading
                           ? "그날의 기록을 천천히 떠올리고 있어요…"
                           : memoryError || "기억을 준비하고 있어요."}
