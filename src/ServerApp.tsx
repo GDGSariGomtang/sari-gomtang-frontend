@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import type { FormEvent, ReactNode } from "react";
 import { Art, Button, Card, FoodIcon, Growth, Heading, Stamp } from "./components/UI";
 import { AuthForm, WelcomeScreen } from "./components/AuthUI";
+import { GrowthScene } from "./components/GrowthScene";
 import { ApiError } from "./services/api";
 import { categoryLabels, foodLabel, hasSession, seoulToday, server, stageLabels } from "./services/server";
 import type { Bear, Profile, Reward, ServerCategory, ServerDiary } from "./services/server";
@@ -36,6 +37,7 @@ export default function ServerApp() {
   const [cursor, setCursor] = useState<string | null>(null);
   const [selectedDiary, setSelectedDiary] = useState<ServerDiary>();
   const [selectedFood, setSelectedFood] = useState("");
+  const [feedConfirmOpen, setFeedConfirmOpen] = useState(false);
   const [lastReward, setLastReward] = useState<Reward | null>(null);
   const [evolved, setEvolved] = useState<Bear>();
   const [draft, setDraft] = useState("");
@@ -206,6 +208,7 @@ export default function ServerApp() {
   }
   function feed() {
     if (!bear || !food) return;
+    setFeedConfirmOpen(false);
     const signature = bear.id + ":" + food.id;
     const key = feedingKeys.current.get(signature) ?? crypto.randomUUID();
     feedingKeys.current.set(signature, key);
@@ -214,6 +217,7 @@ export default function ServerApp() {
       feedingKeys.current.delete(signature);
       setRewards((items) => items.filter((item) => item.id !== result.rewardId));
       setSelectedFood("");
+      setFeedConfirmOpen(false);
       setCharacters((items) => {
         const updated = upsert(items, result.character);
         return result.newBear ? upsert(updated, result.newBear) : updated;
@@ -272,19 +276,30 @@ export default function ServerApp() {
         );
       case "home":
         return <>
-          <div className="hero-label"><span>🌱 우리 곰의 하루</span>
-            <button className="balance" aria-label="먹이 가방" disabled={busy} onClick={() => navigate("food")}>
-              <Stamp category="햇살" size={44} />{rewards.length}
+          <div className="hero-label">
+            <div className="home-greeting">
+              <span className="eyebrow">오늘도 반가워요 🌿</span>
+              <strong>우리 곰의 작은 하루</strong>
+            </div>
+            <button className="balance" aria-label="먹이 가방" disabled={busy}
+              onClick={() => navigate("food")}>
+              <Stamp category="햇살" size={38} />{rewards.length}
             </button>
           </div>
-          <Art height={291} />
-          {bear ? <>
-            <Card title={stageLabels[bear.stage]}>내가 쓴 하루가 우리 곰의 기억이 돼요.</Card>
-            <Growth value={bear.feedingCount} onClick={() => navigate("growth")} />
-          </> : <Card title={busy ? "불러오는 중…" : "육성 중인 곰을 확인할 수 없어요."} />}
-          <div className="row"><Button disabled={busy || !profile} onClick={beginDiary}>일기 쓰기</Button>
-            {action("먹이 주기", "food", true)}</div>
-          <Button secondary disabled={busy} onClick={() => void run(refreshHome)}>새로고침</Button>
+          <div className="hero-art">
+            <GrowthScene growth={bear?.feedingCount ?? 0} height={260} />
+            <span className="hero-art-note">일기 한 줄이 성장의 한 걸음이 돼요 ✦</span>
+          </div>
+          <div className="bear-summary">
+            <div><strong>우리 곰</strong><small>함께 채우는 21개의 하루</small></div>
+            <span className="stage-pill">{bear ? stageLabels[bear.stage] : "기다리는 중"}</span>
+          </div>
+          {bear && <Growth value={bear.feedingCount} onClick={() => navigate("growth")} />}
+          <div className="row">
+            <Button disabled={busy || !profile} onClick={beginDiary}>✎ 일기 쓰기</Button>
+            {action("먹이 주기", "food", true)}
+          </div>
+          {!bear && !busy && <p className="muted-note">육성 중인 곰이 없으면 서버 데이터 상태를 확인해 주세요.</p>}
         </>;
       case "diaries":
         return <>
@@ -301,23 +316,53 @@ export default function ServerApp() {
         </>;
       case "write":
         return <>
-          <div className="date">{seoulToday()}</div>{draftInput()}
-          <Card title="보상 안내">하루 첫 일기만 마늘 또는 쑥 1개를 받아요.</Card>
-          <Button disabled={!draft.trim() || busy} onClick={() => go("category")}>카테고리 선택</Button>
+          <div className="date">{seoulToday()}</div>
+          <div className="diary-editor">
+            <label className="field-label" htmlFor="diary-draft">오늘은 어떤 하루였나요?</label>
+            <textarea className="field" id="diary-draft" maxLength={5000}
+              value={draft} disabled={busy}
+              placeholder="오늘의 마음을 자유롭게 적어 보세요."
+              onChange={(e) => setDraft(e.target.value)} />
+            <p className="muted-note">{draft.length} / 5000자 · 첫 일기에만 먹이 1개</p>
+          </div>
+          <Button disabled={!draft.trim() || busy} onClick={() => go("category")}>경험 선택하기</Button>
           {action("취소", "diaries", true)}
         </>;
       case "category":
         return <>
-          <Card green title="나의 경험을 선택해요">{draft}</Card>{choiceList()}
-          <Button disabled={busy || !draft.trim()} onClick={saveDiary}>{categoryLabels[category]}로 확정하기</Button>
-          {action("일기 수정", "write", true)}
+          <div className="category-guide">
+            <span className="eyebrow">오늘의 경험</span>
+            <strong>{categoryLabels[category]} · {({
+              SUNLIGHT: "기쁘고 행복했던 순간", MOONLIGHT: "속상하거나 마음이 무거웠던 순간",
+              WISDOM: "새롭게 배우고 깨달았던 순간", COURAGE: "두려움을 넘어 도전했던 순간",
+              LOVE: "누군가와 마음을 나눈 순간",
+            } as Record<ServerCategory, string>)[category]}</strong>
+            <p>오늘의 마음에 가장 가까운 도장을 골라 주세요.</p>
+          </div>
+          {choiceList()}
+          <Button disabled={busy || !draft.trim()} onClick={saveDiary}>일기 저장하기</Button>
+          {action("일기 다시 쓰기", "write", true)}
         </>;
       case "reward":
-        return <>
-          <Art kind={lastReward ? "food" : "bear"} height={220} />
-          <Card green title={lastReward ? categoryLabels[lastReward.category] + " " + foodLabel(lastReward) + " · 1개" : "오늘의 보상은 이미 받았어요"}>
-            {lastReward ? "첫 일기의 선물이 먹이 가방에 담겼어요." : "일기는 정상적으로 저장됐어요."}</Card>
-          {action("먹이 가방", "food")}{action("일기 보관함", "diaries", true)}
+        return lastReward ? <>
+          <div className="reward-celebrate">
+            <span className="eyebrow">오늘의 기록 완료 ✨</span>
+            <h2>작은 선물이 도착했어요!</h2>
+            <div className="reward-food">
+              <FoodIcon kind={foodLabel(lastReward)} category={categoryLabels[lastReward.category]} size={96} />
+            </div>
+            <strong>{categoryLabels[lastReward.category]} {foodLabel(lastReward)} ×1</strong>
+            <p>오늘의 마음이 곰에게 전해질 거예요.</p>
+          </div>
+          {action("먹이 주러 가기", "food")}{action("일기장으로", "diaries", true)}
+        </> : <>
+          <div className="reward-celebrate">
+            <span className="eyebrow">오늘의 기록 완료 ✨</span>
+            <h2>오늘도 한 페이지를 채웠어요!</h2>
+            <GrowthScene growth={bear?.feedingCount ?? 0} height={189} />
+            <p>오늘의 먹이는 이미 받았지만, 일기는 얼마든지 쓸 수 있어요.</p>
+          </div>
+          {action("일기장으로 돌아가기", "diaries")}
         </>;
       case "detail":
         return selectedDiary ? <>
@@ -332,33 +377,67 @@ export default function ServerApp() {
       case "delete":
         return <><Card title="이 일기를 삭제할까요?">이미 지급된 먹이는 회수되지 않아요.</Card>
           <Button disabled={busy} onClick={deleteDiary}>삭제하기</Button>{action("취소", "detail", true)}</>;
-      case "food":
+      case "food": {
+        const groups = categories.flatMap((category) =>
+          (["GARLIC", "MUGWORT"] as const).map((kind) => ({
+            category, kind,
+            items: rewards.filter((item) => item.category === category && item.foodType === kind),
+          })),
+        ).filter((group) => group.items.length > 0);
         return <>
-          <Art height={220} />
-          <div className="food-row">{(["GARLIC", "MUGWORT"] as const).map((kind) => {
-            const group = rewards.filter((item) => item.foodType === kind);
-            const name = kind === "GARLIC" ? "마늘" : "쑥";
-            return <button key={kind} disabled={busy || !group.length}
-              className={"food-choice " + (food?.foodType === kind ? "selected" : "")}
-              onClick={() => setSelectedFood(group[0].id)}><FoodIcon kind={name} />{name} ×{group.length}</button>;
-          })}</div>
-          {rewards.length > 0 && <section className="info-card">
-            <label htmlFor="reward-id" className="field-label">먹이 선택</label>
-            <select className="field" id="reward-id" value={food?.id ?? ""} disabled={busy} onChange={(e) => setSelectedFood(e.target.value)}>
-              {rewards.map((item) => <option value={item.id} key={item.id}>{categoryLabels[item.category]} {foodLabel(item)}</option>)}
-            </select>
-          </section>}
+          <div className="food-intro">
+            <GrowthScene growth={bear?.feedingCount ?? 0} height={205} />
+            <div><strong>오늘도 한 입, 한 뼘 🌱</strong><span>소중한 경험을 전해 주세요.</span></div>
+          </div>
+          <div className="inventory-title"><strong>내 먹이</strong><span>총 {rewards.length}개</span></div>
+          {groups.length > 0 ? <div className="food-inventory">
+            {groups.map((group) => {
+              const picked = group.items[0];
+              return <button key={group.category + group.kind} disabled={busy || !bear}
+                className={"food-item " + (food?.id === picked.id ? "selected" : "")}
+                onClick={() => { setSelectedFood(picked.id); setFeedConfirmOpen(true); }}>
+                <FoodIcon kind={foodLabel(picked)} category={categoryLabels[group.category]} size={48} />
+                <strong>{categoryLabels[group.category]} {foodLabel(picked)}</strong>
+                <span>×{group.items.length}</span>
+              </button>;
+            })}
+          </div> : <div className="empty-note"><span>🌿</span><strong>아직 먹이가 없어요</strong>
+            <small>일기를 적으면 작은 선물이 찾아와요.</small></div>}
           {bear && <Growth value={bear.feedingCount} />}
-          <Button disabled={busy || !bear || !food} onClick={feed}>{food ? categoryLabels[food.category] + " " + foodLabel(food) + " 먹이기" : "먹이가 없어요"}</Button>
-          {!food && <Button disabled={busy} secondary onClick={beginDiary}>일기 쓰기</Button>}
-          {action("우리 곰으로", "home", true)}
+          {!rewards.length && <Button disabled={busy} onClick={beginDiary}>✎ 일기 쓰기</Button>}
+          {feedConfirmOpen && food && bear && <div className="feed-overlay"
+            onMouseDown={(event) => {
+              if (event.target === event.currentTarget && !busy) setFeedConfirmOpen(false);
+            }}>
+            <div className="feed-sheet" role="dialog" aria-modal="true" aria-labelledby="server-feed-title">
+              <button className="sheet-close" disabled={busy} aria-label="닫기"
+                onClick={() => setFeedConfirmOpen(false)}>×</button>
+              <div className="sheet-art"><FoodIcon kind={foodLabel(food)}
+                category={categoryLabels[food.category]} size={82}/></div>
+              <h2 id="server-feed-title">{categoryLabels[food.category]} {foodLabel(food)} 먹이기</h2>
+              <p>한 입 먹으면 조금 더 성장해요.</p>
+              <Button disabled={busy} onClick={feed}>{busy ? "먹는 중…" : "먹이 주기"}</Button>
+              <Button secondary disabled={busy} onClick={() => setFeedConfirmOpen(false)}>나중에 줄래요</Button>
+            </div>
+          </div>}
         </>;
+      }
       case "growth":
         return bear ? <>
-          <Art /><Growth value={bear.feedingCount} />
-          <div className="stage-list">{([0, 4, 9, 15, 21]).map((count, idx) => <div key={count} className={"stage " + (bear.feedingCount >= count ? "reached" : "")}>
-            <strong>{count}개</strong>{["아기곰", "조금 큰 곰", "어른곰", "반곰반인간", "인간"][idx]}</div>)}</div>
-          <Card title="경험 성향">{categories.map((item) => <div key={item}>{categoryLabels[item]} · {bear.personalityCounts[item] ?? 0}</div>)}</Card>
+          <GrowthScene growth={bear.feedingCount} height={228} />
+          <div className="growth-explainer">
+            <strong>한 입씩, 사람에 가까워져요</strong>
+            <p>하루의 경험을 담은 먹이를 줄 때마다 곰이 조금씩 성장해요.</p>
+          </div>
+          <Growth value={bear.feedingCount} />
+          <div className="stage-list">{([0, 4, 9, 15, 21]).map((count, idx) =>
+            <div key={count} className={"stage " + (bear.feedingCount >= count ? "reached" : "")}>
+              <strong>{count}개</strong>{["아기곰", "조금 큰 곰", "어른곰", "반곰반인간", "인간"][idx]}
+            </div>)}</div>
+          <div className="settings-explain"><strong>지금까지 모은 경험</strong>
+            <p>{categories.filter((item) => (bear.personalityCounts[item] ?? 0) > 0)
+              .map((item) => categoryLabels[item] + " " + bear.personalityCounts[item] + "번").join(" · ") || "첫 경험을 기다려요."}</p>
+          </div>
           {action("우리 곰으로", "home")}
         </> : action("우리 곰으로", "home");
       case "evolution":
