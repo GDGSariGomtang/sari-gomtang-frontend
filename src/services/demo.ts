@@ -94,11 +94,14 @@ export function loadDemo(): DemoState {
     if (!data) return { ...initialState };
     const saved = JSON.parse(data) as Partial<DemoState>;
     const diaries = Array.isArray(saved.diaries) ? saved.diaries : [];
-    const characters = Array.isArray(saved.characters) ? saved.characters.map((character) => ({
+    const previousCharacters = Array.isArray(saved.characters) ? saved.characters : [];
+    const characters = previousCharacters.map((character) => ({
       ...character,
-      // Old preview data had no generation boundary: preserve its existing memories.
-      diaryIds: character.diaryIds ?? diaries.map((diary) => diary.id),
-    })) : [];
+      // Earlier builds did not track generations. Only a single old human can be
+      // safely linked to all historical diaries; never guess for multiple humans.
+      diaryIds: character.diaryIds ??
+        (previousCharacters.length === 1 ? diaries.map((diary) => diary.id) : []),
+    }));
     return {
       ...initialState,
       ...saved,
