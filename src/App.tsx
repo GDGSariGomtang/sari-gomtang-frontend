@@ -505,23 +505,28 @@ function App() {
             {Array.from({ length: count }, (_, index) => {
               const day = index + 1;
               const date = prefix + "-" + String(day).padStart(2, "0");
-              const diary = monthlyDiaries.find((item) => item.date === date);
+              const dayDiaries = monthlyDiaries.filter((item) => item.date === date);
               return (
                 <button
                   type="button"
                   key={day}
                   className={
                     "day " +
-                    (diary ? "recorded " : "") +
+                    (dayDiaries.length ? "recorded " : "") +
                     (date === today() ? "today " : "") +
                     (date === selectedCalendarDate ? "chosen" : "")
                   }
-                  aria-label={date + (diary ? " 일기 있음" : "")}
+                  aria-label={date + (dayDiaries.length ? " 일기 " + dayDiaries.length + "개" : "")}
                   aria-pressed={date === selectedCalendarDate}
                   onClick={() => setSelectedCalendarDate(date)}
                 >
-                  {day}
-                  {diary && <Stamp category={diary.category} size={23} />}
+                  <span>{day}</span>
+                  {dayDiaries.length > 0 && <span className="calendar-stamps">
+                    {dayDiaries.slice(0, 2).map((item) =>
+                      <Stamp key={item.id} category={item.category} size={dayDiaries.length > 1 ? 17 : 23} />
+                    )}
+                    {dayDiaries.length > 2 && <small>+{dayDiaries.length - 2}</small>}
+                  </span>}
                 </button>
               );
             })}
