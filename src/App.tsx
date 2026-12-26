@@ -76,6 +76,14 @@ const experienceMeaning: Record<Category, string> = {
   사랑: "누군가와 마음을 나눈 순간",
 };
 
+const experienceShort: Record<Category, string> = {
+  햇살: "기쁨",
+  달빛: "속상함",
+  지혜: "배움",
+  용기: "도전",
+  사랑: "관계",
+};
+
 const authScreens = [
   { id: 39, title: "로그인" },
   { id: 40, title: "회원가입" },
@@ -323,7 +331,7 @@ function App() {
       setFeedingToast("");
       go(20);
     } else {
-      setFeedingToast(bearName + "이(가) 한 뼘 자랐어요! 🌱");
+      setFeedingToast("한 뼘 더 자랐어요! 🌱");
       if (page !== 17) go(17);
     }
   }
@@ -371,7 +379,8 @@ function App() {
           onClick={() => setCategory(item)}
         >
           <Stamp category={item} size={52} />
-          {item}
+          <span>{item}</span>
+          <small className="category-hint">{experienceShort[item]}</small>
         </button>
       ))}
     </div>
@@ -573,7 +582,7 @@ function App() {
                 <FoodIcon kind={availableFood.kind} category={availableFood.category} size={82} />
               </div>
               <h2 id="feed-dialog-title">{availableFood.category} {availableFood.kind} 먹이기</h2>
-              <p>한 입 먹으면 {bearName}이(가) 조금 더 자라요.</p>
+              <p>한 입 먹으면 조금 더 성장해요.</p>
               <Button onClick={feed}>먹이 주기</Button>
               <Button secondary onClick={() => setFeedingOpen(false)}>나중에 줄래요</Button>
             </div>
@@ -760,19 +769,16 @@ function App() {
         return (
           <>
             {diaryText(false)}
-            <Card title="기록 관리">수정 · 삭제 · 기억 회상에서 제외</Card>
             {selectedDiary && (
               <>
-                <Button
-                  onClick={() => {
+                <div className="row">
+                  <Button onClick={() => {
                     setDraft(selectedDiary.content);
                     setCategory(selectedDiary.category);
                     go(14);
-                  }}
-                >
-                  일기 수정
-                </Button>
-                {button("삭제하기", 15, true)}
+                  }}>일기 수정</Button>
+                  {button("삭제하기", 15, true)}
+                </div>
                 <Check
                   label="기억에 이 일기 사용"
                   checked={selectedDiary.memoryAllowed}
@@ -805,22 +811,21 @@ function App() {
       case 15:
         return (
           <>
-            {cards()}
+            <div className="delete-confirm">
+              <strong>이 일기를 삭제할까요?</strong>
+              <p>삭제한 기록은 기억 회상에서도 제외돼요. 이미 받은 먹이는 유지돼요.</p>
+            </div>
             <Button
               disabled={!selectedDiary}
               onClick={() => {
-                patch({
-                  diaries: state.diaries.filter(
-                    (item) => item.id !== selectedDiary?.id,
-                  ),
-                });
+                patch({ diaries: state.diaries.filter((item) => item.id !== selectedDiary?.id) });
                 setSelectedId(undefined);
                 go(7);
               }}
             >
-              삭제하기
+              일기 삭제하기
             </Button>
-            {button("취소", 13, true)}
+            {button("돌아가기", 13, true)}
           </>
         );
       case 17:
@@ -832,7 +837,7 @@ function App() {
             <Art kind={state.growth >= 21 ? "human" : "bear"} height={227} />
             <div className="growth-explainer">
               <strong>한 입씩, 사람에 가까워져요</strong>
-              <p>일기를 쓰고 받은 먹이를 줄 때마다 {bearName}이(가) 한 단계씩 자라요.</p>
+              <p>하루의 경험을 담은 먹이를 줄 때마다 곰이 조금씩 성장해요.</p>
             </div>
             <Growth value={state.growth} />
             <div className="stage-list" aria-label="곰의 성장 단계">
@@ -855,7 +860,7 @@ function App() {
         return (
           <>
             <Art kind="human" height={255} />
-            <Card title={bearName + "이 사람이 되었어요!"}>
+            <Card title={bearName + "의 새로운 모습!"}>
               함께 기록한 하루들이 소중한 기억으로 남았어요.
             </Card>
             {button(page === 20 ? bearName + " 만나기" : "✦ 기억 들어보기", defaultNext[page])}
@@ -936,7 +941,6 @@ function App() {
         return (
           <>
             {diaryText(false)}
-            {cards(1)}
             {button("기억으로 돌아가기", 22)}
           </>
         );
@@ -1090,7 +1094,7 @@ function App() {
           <>
             <div className="welcome-resident">
               <Art kind="human" height={226} />
-              <h2>{chosen ? chosen.name + "을(를) 초대할까요?" : "초대할 친구를 선택해 주세요"}</h2>
+              <h2>{chosen ? chosen.name + " · 우리 집에 초대할까요?" : "초대할 친구를 선택해 주세요"}</h2>
               <p>같은 집에서 새로운 이야기를 만들어 가요.</p>
             </div>
             <Button
