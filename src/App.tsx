@@ -1506,6 +1506,7 @@ function App() {
                   family: [],
                   diaries: demoDiaries,
                   memoryAllowed: true,
+                  aiAllowed: true,
                   memoryCache: {},
                   food: [
                     { id: crypto.randomUUID(), kind: "마늘", category: "용기" },
