@@ -435,3 +435,12 @@ textarea.field { min-height:180px; }
  .workspace:has(.preview) .phone {margin-left:0;}
  .workspace:has(.preview) .preview {position:sticky;top:18px;}
 }
+
+/* Welcome page: dark, legible copy on the soft cream palette. */
+.phone.welcome-phone {background:var(--paper);}
+.welcome-phone .welcome-layout {gap:0;padding-top:clamp(32px,8vh,76px);min-height:100%;justify-content:space-between;}
+.welcome-phone .welcome-layout .heading {text-align:center;display:flex;flex-direction:column;gap:7px;}
+.welcome-phone .welcome-layout .heading h1 {font-size:30px;line-height:1.4;color:var(--ink);font-weight:800;letter-spacing:-.055em;}
+.welcome-phone .welcome-layout .heading p {color:var(--muted);font-size:14px;line-height:1.6;margin:0;}
+.welcome-phone .welcome-layout .auth-paw {width:128px;height:128px;flex-shrink:0;margin:20px auto;}
+.welcome-phone .welcome-layout .auth-actions {margin-top:auto;padding-bottom:4px;gap:9px;}
