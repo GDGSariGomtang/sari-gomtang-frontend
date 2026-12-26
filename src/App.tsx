@@ -955,106 +955,182 @@ function App() {
         );
       case 25:
       case 26:
-      case 31:
         return (
-          <>
+          <div className="egg-experience">
             <Art kind="egg" height={240} />
-            {cards()}
+            <h2>{page === 25 ? "새로운 만남이 기다려요" : "새로운 곰이 태어났어요!"}</h2>
+            <p>{page === 25
+              ? "인간이 된 친구의 뒤를 이어 또 다른 곰과 하루를 기록할 수 있어요."
+              : "두리와 함께 또 다른 21개의 하루를 채워 보세요."}</p>
             <Button
               onClick={() => {
-                if (page === 26) {
+                if (page === 25) {
+                  go(26);
+                } else {
                   patch({ growth: 0, bearName: "두리" });
                   go(6);
-                } else go(26);
+                }
               }}
             >
-              {screen!.action}
+              {page === 25 ? "알 열어보기" : "두리 만나기"}
             </Button>
-          </>
+          </div>
         );
-      case 27:
-      case 28:
+      case 27: {
+        const characters = state.characters;
         return (
           <>
-            {art()}
-            <Card title={page === 27 ? "인간이 된 친구들" : "우리의 가족"}>
-              {(page === 27
-                ? state.characters
-                : state.characters.filter((item) =>
-                    state.family.includes(item.id),
-                  )
-              ).length
-                ? (page === 27
-                    ? state.characters
-                    : state.characters.filter((item) =>
-                        state.family.includes(item.id),
-                      )
-                  )
-                    .map((item) => item.name)
-                    .join(" · ")
-                : "아직 함께 성장한 인간이 없어요."}
-            </Card>
-            {cards(1)}
-            {button(screen!.action!, defaultNext[page] ?? 29)}
-            {page === 28 && (
-              <div className="row">
-                {button("특별한 알", 31, true)}
-                {button("꾸미기", 32, true)}
+            <div className="collection-cover">
+              <Art kind={characters.length ? "human" : "bear"} height={229} />
+              <div className="cover-caption">
+                <span className="eyebrow">OUR STORIES</span>
+                <strong>{characters.length ? characters.length + "명의 성장 이야기" : "첫 번째 이야기를 기다려요"}</strong>
+              </div>
+            </div>
+            {characters.length ? (
+              <div className="character-grid">
+                {characters.map((item) => (
+                  <button key={item.id} className="character-tile" onClick={() => go(22)}>
+                    <div className="character-icon"><Stamp category={item.category} size={48} /></div>
+                    <strong>{item.name}</strong>
+                    <span>{item.category}의 마음</span>
+                  </button>
+                ))}
+              </div>
+            ) : (
+              <div className="empty-note">
+                <span aria-hidden="true">🐻</span>
+                <strong>아직 완성된 친구가 없어요</strong>
+                <small>일기를 쓰고 곰을 키우면 이곳에 기록돼요.</small>
               </div>
             )}
+            {characters.length === 0 && <Button onClick={() => go(6)}>우리 곰 만나기</Button>}
           </>
         );
-      case 29:
+      }
+      case 28: {
+        const residents = state.characters.filter((item) => state.family.includes(item.id));
+        const unplaced = state.characters.filter((item) => !state.family.includes(item.id));
         return (
           <>
-            {art()}
-            {state.characters
-              .filter((item) => !state.family.includes(item.id))
-              .map((item) => (
-                <Card
-                  key={item.id}
-                  title={(familyPick === item.id ? "✓ " : "") + item.name}
-                  onClick={() => setFamilyPick(item.id)}
-                >
-                  {item.category} 성향
-                </Card>
-              ))}
-            {!state.characters.length && (
-              <Card title="등록할 가족이 없어요">
-                곰을 인간으로 성장시켜 주세요.
-              </Card>
+            <div className="family-home">
+              <span className="family-roof" aria-hidden="true">⌂</span>
+              <strong>기억이 모이는 작은 집</strong>
+              <p>{residents.length ? "함께 자란 친구들이 살고 있어요." : "아직 집이 조용해요. 첫 친구를 맞이해 볼까요?"}</p>
+              <div className="family-portraits">
+                {residents.length ? residents.map((item) => (
+                  <div className="family-resident" key={item.id}>
+                    <div className="resident-avatar"><Stamp category={item.category} size={44} /></div>
+                    <strong>{item.name}</strong>
+                  </div>
+                )) : <span className="family-vacant">🌿 곰이 인간이 되면 이곳으로 초대할 수 있어요</span>}
+              </div>
+            </div>
+            {unplaced.length ? (
+              <Button onClick={() => { setFamilyPick(""); go(29); }}>+ 친구 가족으로 맞이하기</Button>
+            ) : (
+              <p className="muted-note center-note">{state.characters.length
+                ? "함께할 새 친구가 생기면 이곳에 초대할 수 있어요."
+                : "우리 곰이 성장하면 가족의 집에 초대해 보세요."}</p>
             )}
-            {cards(1)}
-            <Button disabled={!familyPick} onClick={() => go(30)}>
-              가족 등록
-            </Button>
+            <div className="family-progress">
+              <div className="family-progress-top">
+                <strong>특별한 알</strong>
+                <span>{Math.min(residents.length, 2)} / 2명</span>
+              </div>
+              <progress value={Math.min(residents.length, 2)} max={2} />
+              <p>{residents.length >= 2
+                ? "두 친구가 모였어요! 특별한 알의 이야기를 확인해 보세요."
+                : "인간이 된 친구 두 명을 모으면 특별한 알의 이야기가 열려요."}</p>
+              <button className="inline-arrow" onClick={() => go(31)}>
+                특별한 알 알아보기 ›
+              </button>
+            </div>
+            <button className="inline-arrow secondary-link" onClick={() => go(32)}>집 꾸미기 · 준비 중 ›</button>
           </>
         );
-      case 30:
+      }
+      case 29: {
+        const unplaced = state.characters.filter((item) => !state.family.includes(item.id));
         return (
           <>
-            {art()}
-            {cards()}
+            <div className="section-intro">집으로 초대할 친구를 골라 주세요.</div>
+            {unplaced.length ? (
+              <div className="character-list">
+                {unplaced.map((item) => (
+                  <button
+                    key={item.id}
+                    className={"character-row " + (familyPick === item.id ? "selected" : "")}
+                    aria-pressed={familyPick === item.id}
+                    onClick={() => setFamilyPick(item.id)}
+                  >
+                    <Stamp category={item.category} size={49} />
+                    <span><strong>{item.name}</strong><small>{item.category}의 마음</small></span>
+                    <b aria-hidden="true">{familyPick === item.id ? "✓" : "＋"}</b>
+                  </button>
+                ))}
+              </div>
+            ) : (
+              <div className="empty-note">
+                <span aria-hidden="true">🏡</span>
+                <strong>초대할 친구가 없어요</strong>
+                <small>곰을 키워 새로운 친구를 만나 보세요.</small>
+              </div>
+            )}
+            {unplaced.length > 0 && (
+              <Button disabled={!familyPick} onClick={() => go(30)}>선택한 친구 초대하기</Button>
+            )}
+            <Button secondary onClick={() => go(28)}>집으로 돌아가기</Button>
+          </>
+        );
+      }
+      case 30: {
+        const chosen = state.characters.find((item) => item.id === familyPick);
+        return (
+          <>
+            <div className="welcome-resident">
+              <Art kind="human" height={226} />
+              <h2>{chosen ? chosen.name + "을(를) 초대할까요?" : "초대할 친구를 선택해 주세요"}</h2>
+              <p>같은 집에서 새로운 이야기를 만들어 가요.</p>
+            </div>
             <Button
-              disabled={!familyPick}
+              disabled={!chosen}
               onClick={() => {
-                if (!state.family.includes(familyPick))
-                  patch({ family: [...state.family, familyPick] });
+                if (chosen && !state.family.includes(chosen.id)) {
+                  patch({ family: [...state.family, chosen.id] });
+                }
                 setFamilyPick("");
                 go(28);
               }}
             >
-              이 자리에 놓기
+              우리 집으로 초대하기
             </Button>
+            <Button secondary onClick={() => go(29)}>다시 고르기</Button>
           </>
         );
+      }
+      case 31: {
+        const residentCount = state.characters.filter((item) => state.family.includes(item.id)).length;
+        return (
+          <div className="egg-experience">
+            <Art kind="egg" height={228} />
+            <h2>{residentCount >= 2 ? "특별한 인연이 모였어요!" : "특별한 알을 기다리는 중"}</h2>
+            <p>{residentCount >= 2
+              ? "함께 사는 인간 두 명이 모였어요. 특별한 알의 획득 및 부화는 현재 기획 시연 단계예요."
+              : "인간이 된 친구를 두 명 이상 같은 집에 모으면 특별한 알을 만날 수 있어요."}</p>
+            <p className="muted-note center-note">현재 개발용 미리보기이며 특별 알 지급은 아직 구현되지 않았어요.</p>
+            <Button onClick={() => go(28)}>우리 집으로 돌아가기</Button>
+          </div>
+        );
+      }
       case 32:
         return (
-          <>
-            {art()}
-            {cards()}
-            {button("나중에 보기", 28)}
-          </>
+          <div className="decor-preview">
+            <span className="decor-icon" aria-hidden="true">🪴</span>
+            <h2>우리 집을 꾸미는 날도 올 거예요</h2>
+            <p>가구와 집 꾸미기 기능은 추후 업데이트를 준비 중이에요.</p>
+            <Button onClick={() => go(28)}>가족의 집으로</Button>
+          </div>
         );
       case 33:
         return (
