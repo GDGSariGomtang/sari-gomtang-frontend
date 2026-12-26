@@ -402,3 +402,22 @@ textarea.field { min-height:180px; }
 .family-resident:hover,.family-resident:focus-visible {background:#fff9e6;}
 .family-resident strong {font-size:12px;}
 .family-resident small {font-size:10px;color:#668451;}
+
+/* Small-screen readability and input targets */
+.phone .growth small {font-size:11px;line-height:1.5;}
+.phone .navigation button {font-size:12px;}
+.phone .category-hint {font-size:10.5px;}
+.phone .stamp-choice {min-height:83px;}
+.phone .memory-chip {font-size:11px;min-width:70px;}
+.phone .stage {font-size:11px;}
+.phone .weekday,.phone .day {font-size:12px;}
+.phone .day {min-height:44px;height:auto;}
+.phone .inline-arrow,.phone .secondary-link {font-size:12px;min-height:38px;}
+.phone .family-resident {min-height:77px;}
+.phone .permission-content small {font-size:12px;}
+.phone .time-setting .muted-note,.phone .settings-explain p {font-size:12px;}
+@media (max-width:390px) {
+  .phone .stage {font-size:10px;}
+  .phone .stamp-choice {padding:7px 0;}
+  .phone .category-hint {font-size:10px;}
+}
