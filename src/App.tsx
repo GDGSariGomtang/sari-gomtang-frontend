@@ -264,7 +264,7 @@ function App() {
   // 데모에서 인간으로 성장한 뒤 처음 보는 일기는 Gemini로 회상하고 결과를 캐시합니다.
   useEffect(() => {
     const diary = memory;
-    const evolved = state.growth >= 21 || state.characters.length > 0;
+    const evolved = Boolean(memoryCharacter);
     if (page !== 22 || !evolved || !memoryCharacter || !state.memoryAllowed ||
         !diary?.memoryAllowed || state.memoryCache?.[memoryKey]) return;
 
@@ -924,15 +924,22 @@ function App() {
         return (
           <>
             <Art kind="human" height={255} />
-            <Card title={bearName + "의 새로운 모습!"}>
-              함께 기록한 하루들이 소중한 기억으로 남았어요.
-            </Card>
+            <div className="evolved-message">
+              <span className="eyebrow">21개의 경험을 모았어요 ✦</span>
+              <h2>{bearName}의 새로운 모습!</h2>
+              <p>함께 기록한 하루들이 소중한 기억으로 남았어요.</p>
+              {state.characters.length > 0 && <div className="evolved-traits">
+                <span>주 성향 · {state.characters[state.characters.length - 1].category}</span>
+                {state.characters[state.characters.length - 1].secondaryCategory &&
+                  <span>부 성향 · {state.characters[state.characters.length - 1].secondaryCategory}</span>}
+              </div>}
+            </div>
             {button(page === 20 ? bearName + " 만나기" : "✦ 기억 들어보기", defaultNext[page])}
             {page === 21 && button("새로운 알 받기", 25, true)}
           </>
         );
       case 22: {
-        const evolved = state.growth >= 21 || state.characters.length > 0;
+        const evolved = Boolean(memoryCharacter);
         const activeMemoryIndex = memoryDiaries.length
           ? memoryIndex % memoryDiaries.length
           : 0;
@@ -996,7 +1003,7 @@ function App() {
             )}
             <div className="row">
               {button("기억 설정", 24, true)}
-              {button("새로운 알", 25, true)}
+              {state.growth >= 21 && button("새로운 알", 25, true)}
             </div>
           </>
         );
@@ -1497,8 +1504,15 @@ function App() {
                     { id: crypto.randomUUID(), kind: "마늘", category: "용기" },
                   ],
                   rewardedDates: demoDiaries.map((item) => item.date),
+                  currentDiaryIds: demoDiaries.map((item) => item.id),
+                  feedingHistory: Array.from({ length: 20 }, (_, i) =>
+                    demoNotes[i % demoNotes.length].category),
+                  personalityCounts: {
+                    햇살: 4, 달빛: 4, 지혜: 4, 용기: 4, 사랑: 4,
+                  },
                 }));
                 setMemoryIndex(0);
+                setSelectedCharacterId(undefined);
                 setMemoryError("");
                 setMemoryRetry(0);
                 setLastFood(undefined);
