@@ -30,7 +30,13 @@ export type Diary = {
   memoryAllowed: boolean;
 };
 export type Food = { id: string; kind: FoodKind; category: Category };
-export type Character = { id: string; name: string; category: Category };
+export type Character = {
+  id: string;
+  name: string;
+  category: Category;
+  secondaryCategory?: Category;
+  diaryIds?: string[];
+};
 export type DemoState = {
   nickname: string;
   bearName: string;
@@ -42,7 +48,12 @@ export type DemoState = {
   family: string[];
   aiAllowed: boolean;
   memoryAllowed: boolean;
+  memoryCache?: Record<string, string>;
   notifications: boolean;
+  reminderTime: string;
+  currentDiaryIds: string[];
+  personalityCounts: Record<Category, number>;
+  feedingHistory: Category[];
 };
 export const today = () => {
   const date = new Date();
@@ -54,6 +65,11 @@ export const today = () => {
 };
 const key = "harugom-ui-preview-v1";
 export const DEFAULT_BEAR_NAME = "몽실이";
+export const emptyPersonality = (): Record<Category, number> => ({
+  햇살: 0, 달빛: 0, 지혜: 0, 용기: 0, 사랑: 0,
+});
+export const validReminderTime = (value: string) =>
+  /^([01]\d|2[0-3]):[0-5]\d$/.test(value);
 export const initialState: DemoState = {
   nickname: "",
   bearName: "",
@@ -63,14 +79,41 @@ export const initialState: DemoState = {
   rewardedDates: [],
   characters: [],
   family: [],
-  aiAllowed: true,
-  memoryAllowed: true,
+  aiAllowed: false,
+  memoryAllowed: false,
+  memoryCache: {},
   notifications: false,
+  reminderTime: "21:00",
+  currentDiaryIds: [],
+  personalityCounts: emptyPersonality(),
+  feedingHistory: [],
 };
 export function loadDemo(): DemoState {
   try {
     const data = localStorage.getItem(key);
-    return data ? { ...initialState, ...JSON.parse(data) } : initialState;
+    if (!data) return { ...initialState };
+    const saved = JSON.parse(data) as Partial<DemoState>;
+    const diaries = Array.isArray(saved.diaries) ? saved.diaries : [];
+    const previousCharacters = Array.isArray(saved.characters) ? saved.characters : [];
+    const characters = previousCharacters.map((character) => ({
+      ...character,
+      // Earlier builds did not track generations. Only a single old human can be
+      // safely linked to all historical diaries; never guess for multiple humans.
+      diaryIds: character.diaryIds ??
+        (previousCharacters.length === 1 ? diaries.map((diary) => diary.id) : []),
+    }));
+    return {
+      ...initialState,
+      ...saved,
+      diaries,
+      characters,
+      currentDiaryIds: Array.isArray(saved.currentDiaryIds)
+        ? saved.currentDiaryIds : characters.length ? [] : diaries.map((diary) => diary.id),
+      personalityCounts: { ...emptyPersonality(), ...(saved.personalityCounts ?? {}) },
+      feedingHistory: Array.isArray(saved.feedingHistory) ? saved.feedingHistory : [],
+      reminderTime: typeof saved.reminderTime === "string" && validReminderTime(saved.reminderTime)
+        ? saved.reminderTime : "21:00",
+    };
   } catch {
     return initialState;
   }
@@ -108,6 +151,7 @@ export function addDiary(
     state: {
       ...state,
       diaries: [diary, ...state.diaries],
+      currentDiaryIds: [...(state.currentDiaryIds ?? []), diary.id],
       food: rewarded ? [...state.food, food] : state.food,
       rewardedDates: rewarded
         ? [...state.rewardedDates, date]
@@ -116,21 +160,37 @@ export function addDiary(
   };
 }
 export function feedBear(state: DemoState, id: string): DemoState {
-  if (!state.food.some((food) => food.id === id) || state.growth >= 21)
-    return state;
+  const selected = state.food.find((food) => food.id === id);
+  if (!selected || state.growth >= 21) return state;
   const growth = state.growth + 1;
-  const category = state.food.find((food) => food.id === id)!.category;
+  const feedingHistory = [...(state.feedingHistory ?? []), selected.category];
+  const counts = { ...emptyPersonality(), ...(state.personalityCounts ?? {}) };
+  counts[selected.category] += 1;
+  // Tie-breaking is deterministic: the category first eaten wins if totals tie.
+  const ranked = [...categories].sort((a, b) =>
+    counts[b] - counts[a] ||
+    feedingHistory.indexOf(a) - feedingHistory.indexOf(b)
+  );
+  const main = ranked[0];
+  const secondary = ranked.find((item) => item !== main && counts[item] > 0);
   return {
     ...state,
     growth,
+    personalityCounts: counts,
+    feedingHistory,
     food: state.food.filter((food) => food.id !== id),
-    characters:
-      growth === 21
-        ? [
-            ...state.characters,
-            { id: crypto.randomUUID(), name: state.bearName.trim() || DEFAULT_BEAR_NAME, category },
-          ]
-        : state.characters,
+    characters: growth === 21
+      ? [
+          ...state.characters,
+          {
+            id: crypto.randomUUID(),
+            name: state.bearName.trim() || DEFAULT_BEAR_NAME,
+            category: main,
+            secondaryCategory: secondary,
+            diaryIds: [...(state.currentDiaryIds ?? [])],
+          },
+        ]
+      : state.characters,
   };
 }
 export const stageName = (growth: number) =>
