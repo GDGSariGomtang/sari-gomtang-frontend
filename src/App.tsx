@@ -579,7 +579,7 @@ function App() {
     return (
       <>
         <div className="food-intro">
-          <Art kind={state.growth >= 21 ? "human" : "bear"} height={205} />
+          <GrowthScene growth={state.growth} height={205} />
           <div>
             <strong>오늘도 한 입, 한 뼘 🌱</strong>
             <span>{bearName}에게 소중한 하루를 전해 주세요.</span>
@@ -615,7 +615,7 @@ function App() {
             <small>오늘의 일기를 적으면 작은 선물이 찾아와요.</small>
           </div>
         )}
-        {state.growth >= 21 && <p className="success-note">성장 완료! 기억 회상을 들으러 가 볼까요?</p>}
+        {state.growth >= 21 && <p className="success-note">성장 완료! 기억을 들으러 가 볼까요?</p>}
         {feedingToast && state.growth < 21 && <p className="success-note" role="status">{feedingToast}</p>}
         <Growth value={state.growth} />
         {state.growth >= 21 ? (
@@ -631,13 +631,14 @@ function App() {
           }}>
             <div className="feed-sheet" role="dialog" aria-modal="true" aria-labelledby="feed-dialog-title">
               <button className="sheet-close" aria-label="닫기" onClick={() => setFeedingOpen(false)}>×</button>
-              <div className="sheet-art">
+              <div className={"sheet-art " + (feedingAnimation ? "is-feeding" : "")}>
                 <FoodIcon kind={availableFood.kind} category={availableFood.category} size={82} />
               </div>
               <h2 id="feed-dialog-title">{availableFood.category} {availableFood.kind} 먹이기</h2>
               <p>한 입 먹으면 조금 더 성장해요.</p>
-              <Button onClick={feed}>먹이 주기</Button>
-              <Button secondary onClick={() => setFeedingOpen(false)}>나중에 줄래요</Button>
+              {feedingAnimation && <div className="feed-wait" role="status">냠냠! 맛있게 먹는 중…</div>}
+              <Button disabled={feedingAnimation} onClick={feed}>{feedingAnimation ? "먹고 있어요…" : "먹이 주기"}</Button>
+              <Button secondary disabled={feedingAnimation} onClick={() => setFeedingOpen(false)}>나중에 줄래요</Button>
             </div>
           </div>
         )}
@@ -651,7 +652,7 @@ function App() {
       case 2:
         return (
           <>
-            <Art kind="bear" height={242} />
+            <GrowthScene growth={0} height={242} />
             <div className="onboarding-story">
               <strong>나의 하루가 곰의 하루가 돼요.</strong>
               <div className="story-steps">
@@ -690,7 +691,7 @@ function App() {
       case 5:
         return (
           <>
-            <Art kind="bear" height={242} />
+            <GrowthScene growth={0} height={242} />
             <div className="name-form">
               <label className="field-label" htmlFor="nickname-input">
                 {page === 4 ? "어떻게 불러드릴까요?" : "곰에게 이름을 지어주세요"}
@@ -743,7 +744,7 @@ function App() {
               </button>
             </div>
             <div className="hero-art">
-              <Art kind={state.growth >= 21 ? "human" : "bear"} height={260} />
+              <GrowthScene growth={state.growth} height={260} />
               <span className="hero-art-note">오늘의 기록이 {bearName}의 마음이 돼요 ✦</span>
             </div>
             <div className="bear-summary">
@@ -897,7 +898,7 @@ function App() {
       case 19:
         return (
           <>
-            <Art kind={state.growth >= 21 ? "human" : "bear"} height={227} />
+            <GrowthScene growth={state.growth} height={227} />
             <div className="growth-explainer">
               <strong>한 입씩, 사람에 가까워져요</strong>
               <p>하루의 경험을 담은 먹이를 줄 때마다 곰이 조금씩 성장해요.</p>
@@ -1259,7 +1260,7 @@ function App() {
             <div className="reward-celebrate">
               <span className="eyebrow">오늘의 기록 완료 ✨</span>
               <h2>오늘도 한 페이지를 채웠어요!</h2>
-              <Art kind="bear" height={190} />
+              <GrowthScene growth={state.growth} height={190} />
               <p>오늘의 먹이는 이미 받았지만, 일기는 얼마든지 쓸 수 있어요.</p>
             </div>
             <Button onClick={() => go(7)}>일기장으로 돌아가기</Button>
