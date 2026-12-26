@@ -12,7 +12,7 @@ export function GrowthScene({ growth, height = 250, feeding = false }: Props) {
   return (
     <div className={"stage-scene stage-scene-" + stage + (feeding ? " is-feeding" : "")}
       style={{ height }} role="img" aria-label={stageName(growth) + " 캐릭터의 모습"}>
-      <svg viewBox="0 0 360 250" width="100%" height="100%" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+      <svg viewBox="0 0 360 250" width="100%" height="100%" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
         <defs>
           <linearGradient id="wall-scene" x1="0" y1="0" x2="0" y2="1">
             <stop stopColor="#f9e8c8" /><stop offset="1" stopColor="#f3cf9e" />
