@@ -969,7 +969,7 @@ function App() {
               </>
             )}
             <div className="memory-story speech-story" aria-live="polite">
-              <strong>✦ {memoryBearName}이 들려주는 이야기</strong>
+              <strong>✦ {memoryBearName}의 이야기</strong>
               <p>
                 {!evolved
                   ? "곰이 인간으로 성장하면 함께한 하루들을 기억해요."
@@ -1079,7 +1079,7 @@ function App() {
               <p className="muted-note">이전 친구의 이름과 기억은 도감에 그대로 보관돼요.</p>
             </div>
             <Button disabled={!newBearName.trim()} onClick={hatchNewBear}>
-              {newBearName.trim() ? newBearName.trim() + "와 시작하기" : "이름을 지어 주세요"}
+              {newBearName.trim() ? "함께 시작하기" : "이름을 지어 주세요"}
             </Button>
           </>
         );
