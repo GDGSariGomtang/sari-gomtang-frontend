@@ -1216,38 +1216,59 @@ function App() {
           <details>
             <summary>시연 데이터</summary>
             <p>
-              진화 직전 예시와 먹이를 미리 채워 핵심 흐름을 확인할 수 있어요.
+              서로 다른 5가지 가상 일기와 먹이를 채워 달력·진화·AI 기억 회상을 한 번에 살펴볼 수 있어요.
             </p>
             <Button
               secondary
               onClick={() => {
-                const item: Diary = {
-                  id: crypto.randomUUID(),
-                  date: today(),
-                  content:
-                    "오늘 처음으로 팀 프로젝트 발표에 도전했다. 긴장했지만 친구들과 함께 끝까지 해냈다.",
-                  category: "용기",
-                  memoryAllowed: true,
-                };
+                // 실제 사용자 데이터가 아닌 가상 일기 5개로 회상·달력 흐름을 시연합니다.
+                const demoNotes: Array<{ offset: number; category: Category; content: string }> = [
+                  { offset: 0, category: "용기", content: "오늘 처음으로 팀 프로젝트 발표에 도전했다. 많이 긴장했지만 친구들과 함께 끝까지 해냈다. 발표를 마친 뒤에는 생각보다 잘 해냈다는 마음이 들었다." },
+                  { offset: 3, category: "햇살", content: "오후에 따뜻한 햇살을 받으며 공원을 산책했다. 오랜만에 마음이 가벼웠고, 집에 돌아오는 길에는 좋아하는 빵도 샀다. 사소하지만 즐거운 하루였다." },
+                  { offset: 6, category: "지혜", content: "개발하다 막혔던 오류를 오늘은 스스로 해결했다. 오류 메시지를 차근차근 읽고 코드를 비교하니 원인을 알 수 있었다. 급할수록 천천히 확인하는 게 중요하다는 걸 배웠다." },
+                  { offset: 10, category: "사랑", content: "오랜만에 친구와 저녁을 먹었다. 서로의 고민을 들어 주며 많이 웃었고, 힘든 때에도 곁에 있어 주는 사람이 있다는 게 고마웠다." },
+                  { offset: 13, category: "달빛", content: "오늘은 계획했던 일을 다 끝내지 못해서 조금 속상했다. 그래도 무리해서 스스로를 몰아붙이기보다는 잠깐 쉬어 가기로 했다. 내일은 다시 작은 일부터 시작해야겠다." },
+                ];
+                const demoDiaries: Diary[] = demoNotes.map((note) => {
+                  const date = new Date();
+                  date.setDate(date.getDate() - note.offset);
+                  const day = [
+                    date.getFullYear(),
+                    String(date.getMonth() + 1).padStart(2, "0"),
+                    String(date.getDate()).padStart(2, "0"),
+                  ].join("-");
+                  return {
+                    id: crypto.randomUUID(),
+                    date: day,
+                    content: note.content,
+                    category: note.category,
+                    memoryAllowed: true,
+                  };
+                });
                 setState((previous) => ({
                   ...previous,
                   bearName: previous.bearName.trim() || DEFAULT_BEAR_NAME,
                   growth: 20,
                   characters: [],
                   family: [],
-                  diaries: [item],
+                  diaries: demoDiaries,
+                  memoryAllowed: true,
+                  memoryCache: {},
                   food: [
                     { id: crypto.randomUUID(), kind: "마늘", category: "용기" },
                   ],
-                  rewardedDates: [today()],
+                  rewardedDates: demoDiaries.map((item) => item.date),
                 }));
+                setMemoryIndex(0);
+                setMemoryError("");
+                setMemoryRetry(0);
                 setLastFood(undefined);
                 setSelectedFood(undefined);
                 setSelectedId(undefined);
                 go(6);
               }}
             >
-              진화 직전 시연 데이터
+              가상 일기 5개 + 진화 직전
             </Button>
             <Button secondary onClick={reset}>
               데모 데이터 초기화
