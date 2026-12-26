@@ -42,7 +42,7 @@ export default function ServerApp() {
   const [reminderEnabled, setReminderEnabled] = useState(() => localStorage.getItem("harugom-reminder-enabled") === "true");
   const [reminderTime, setReminderTime] = useState(() => {
     const time = localStorage.getItem("harugom-reminder-time") || "21:00";
-    return /^([01]\\d|2[0-3]):[0-5]\\d$/.test(time) ? time : "21:00";
+    return /^([01]\d|2[0-3]):[0-5]\d$/.test(time) ? time : "21:00";
   });
   const [lastReward, setLastReward] = useState<Reward | null>(null);
   const [evolved, setEvolved] = useState<Bear>();
@@ -479,7 +479,7 @@ export default function ServerApp() {
               <input id="server-reminder-time" type="time" className="field"
                 value={reminderTime}
                 onChange={(event) => {
-                  if (/^([01]\\d|2[0-3]):[0-5]\\d$/.test(event.target.value)) {
+                  if (/^([01]\d|2[0-3]):[0-5]\d$/.test(event.target.value)) {
                     setReminderTime(event.target.value);
                     setReminderEnabled(true);
                   }
