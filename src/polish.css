@@ -217,3 +217,11 @@ textarea.field { min-height:180px; }
 @media (prefers-reduced-motion:reduce) {
   .cta,.stamp-choice,.memory-chip,.info-card.clickable,.day { transition:none; }
 }
+
+/* A day-first archive shows only one date at a time, avoiding stacked diary cards. */
+.day.chosen { background:#e8efd9; outline:2px solid #819d6a; outline-offset:-2px; font-weight:800; color:#46643e; }
+.archive-head { display:flex; align-items:center; justify-content:space-between; padding:3px 4px 0; gap:8px; }
+.archive-head strong { font-size:14px; color:var(--ink); }
+.archive-head span { font-size:11px; color:var(--muted); }
+.memory-picker { -webkit-overflow-scrolling:touch; scroll-snap-type:x proximity; }
+.memory-chip { scroll-snap-align:start; }
