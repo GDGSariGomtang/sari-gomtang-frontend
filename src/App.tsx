@@ -122,6 +122,8 @@ function App() {
   const rewardCategory = lastFood?.category ?? category;
   const [nickname, setNickname] = useState(state.nickname);
   const bearName = state.bearName.trim() || DEFAULT_BEAR_NAME;
+  // 새로운 알에서 태어난 곰과 이미 인간이 된 캐릭터의 이름은 구분합니다.
+  const memoryBearName = state.characters[state.characters.length - 1]?.name ?? bearName;
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
@@ -148,7 +150,7 @@ function App() {
   const subtitle = page === 18
     ? "소중한 경험을 " + bearName + "에게"
     : page === 22
-      ? bearName + "의 기억"
+      ? memoryBearName + "의 기억"
       : page === 10
         ? "AI가 일기를 살펴보고 추천한 경험"
         : page === 13 && selectedDiary
@@ -233,7 +235,7 @@ function App() {
     const controller = new AbortController();
     setMemoryError("");
     setMemoryLoading(true);
-    void generateAiMemory(diary, bearName, controller.signal)
+    void generateAiMemory(diary, memoryBearName, controller.signal)
       .then((text) => {
         if (controller.signal.aborted) return;
         setState((previous) => {
@@ -254,7 +256,7 @@ function App() {
     return () => controller.abort();
   }, [page, memory?.id, memory?.content, memory?.date,
       state.memoryAllowed, state.growth, state.characters.length,
-      state.memoryCache, bearName, memoryRetry]);
+      state.memoryCache, memoryBearName, memoryRetry]);
 
   function newDiary() {
     setDraft("");
@@ -857,7 +859,7 @@ function App() {
               </>
             )}
             <div className="memory-story" aria-live="polite">
-              <strong>{bearName}이 들려주는 이야기</strong>
+              <strong>{memoryBearName}이 들려주는 이야기</strong>
               <p>
                 {!evolved
                   ? "곰이 인간으로 성장하면 함께한 하루들을 기억해요."
