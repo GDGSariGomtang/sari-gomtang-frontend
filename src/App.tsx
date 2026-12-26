@@ -170,7 +170,7 @@ function App() {
     : page === 22
       ? memoryBearName + "의 기억"
       : page === 10
-        ? "AI가 일기를 살펴보고 추천한 경험"
+        ? ""
         : page === 13 && selectedDiary
           ? selectedDiary.date + " · " + selectedDiary.category + "의 하루"
           : screen?.subtitle;
@@ -546,6 +546,7 @@ function App() {
               <button
                 key={group.key}
                 className={"food-item " + (availableFood?.id === group.items[0].id ? "selected" : "")}
+                disabled={state.growth >= 21}
                 onClick={() => {
                   setSelectedFood(group.items[0].id);
                   setFeedingToast("");
@@ -565,9 +566,12 @@ function App() {
             <small>오늘의 일기를 적으면 작은 선물이 찾아와요.</small>
           </div>
         )}
-        {feedingToast && <p className="success-note" role="status">{feedingToast}</p>}
+        {state.growth >= 21 && <p className="success-note">성장 완료! 기억 회상을 들으러 가 볼까요?</p>}
+        {feedingToast && state.growth < 21 && <p className="success-note" role="status">{feedingToast}</p>}
         <Growth value={state.growth} />
-        {groups.length ? (
+        {state.growth >= 21 ? (
+          <Button onClick={() => go(22)}>✦ 기억 들으러 가기</Button>
+        ) : groups.length ? (
           <p className="muted-note">먹이를 선택하면 바로 먹여 줄 수 있어요.</p>
         ) : (
           <Button onClick={newDiary}>✎ 일기 쓰러 가기</Button>
@@ -598,29 +602,39 @@ function App() {
       case 2:
         return (
           <>
-            {art()}
-            {cards()}
-            {button(screen!.action!, defaultNext[page])}
+            <Art kind="bear" height={242} />
+            <div className="onboarding-story">
+              <strong>나의 하루가 곰의 하루가 돼요.</strong>
+              <div className="story-steps">
+                <span>✎ 일기 쓰기</span>
+                <b>›</b>
+                <span>🌱 먹이 주기</span>
+                <b>›</b>
+                <span>✦ 기억 나누기</span>
+              </div>
+              <p>하루 한 번 먹이를 주고, 21개의 경험을 모으면 곰이 사람으로 성장해요.</p>
+            </div>
+            <Button onClick={() => go(3)}>다음</Button>
           </>
         );
       case 3:
         return (
           <>
+            <div className="section-intro">일기 분석과 기억 회상을 직접 선택할 수 있어요.</div>
             <Check
-              label="AI 분석 동의"
-              description="일기 내용을 읽고 카테고리를 추천"
+              label="AI 경험 추천"
+              description="일기를 읽고 경험 도장을 추천해요."
               checked={state.aiAllowed}
               onChange={(value) => patch({ aiAllowed: value })}
             />
             <Check
-              label="기억 생성 동의"
-              description="인간 캐릭터의 회상 문장 생성"
+              label="기억 회상"
+              description="내가 허용한 일기에서 이야기를 만들어요."
               checked={state.memoryAllowed}
               onChange={(value) => patch({ memoryAllowed: value })}
             />
-            <Card title="기록 공개 범위">일기는 기본 비공개</Card>
-            {cards(3)}
-            {button("계속하기", 4)}
+            <p className="muted-note">내 일기는 기본 비공개이며, 동의는 나중에 변경할 수 있어요.</p>
+            <Button onClick={() => go(4)}>계속하기</Button>
           </>
         );
       case 4:
@@ -704,7 +718,7 @@ function App() {
         return (
           <>
             {diaryText(true)}
-            <div className="hint-pill">🌱 하루 첫 일기에만 먹이를 하나 받아요.</div>
+            <p className="muted-note">🌱 첫 일기에만 먹이 1개를 받을 수 있어요.</p>
             <Button
               disabled={!draft.trim()}
               onClick={() => {
@@ -1139,29 +1153,13 @@ function App() {
       case 33:
         return (
           <>
-            <Card title="내 프로필" onClick={() => go(4)}>
-              닉네임 및 캐릭터 관리
-            </Card>
-            <Card title="일기와 개인정보" onClick={() => go(35)}>
-              기록 내보내기 · 삭제
-            </Card>
-            <Card title="AI 분석 설정" onClick={() => go(24)}>
-              카테고리 추천 및 기억 허용
-            </Card>
-            <Card title="알림 설정" onClick={() => go(34)}>
-              기록 시간 설정
-            </Card>
-            {cards(3)}
-            {button("설정 저장", 6)}
-            <Button
-              secondary
-              onClick={() => {
-                setAuthPreview(false);
-                go(39);
-              }}
-            >
-              로그아웃 화면
-            </Button>
+            <div className="setting-links">
+              <button onClick={() => go(4)}><span>☺</span><strong>내 프로필</strong><small>별명과 캐릭터</small><b>›</b></button>
+              <button onClick={() => go(35)}><span>▤</span><strong>일기와 개인정보</strong><small>기록 및 동의</small><b>›</b></button>
+              <button onClick={() => go(24)}><span>✦</span><strong>기억 회상 설정</strong><small>회상에 사용할 일기</small><b>›</b></button>
+              <button onClick={() => go(34)}><span>◷</span><strong>알림 설정</strong><small>기록 알림</small><b>›</b></button>
+            </div>
+            <Button secondary onClick={() => { setAuthPreview(false); go(39); }}>로그아웃 화면</Button>
           </>
         );
       case 34:
@@ -1169,51 +1167,64 @@ function App() {
           <>
             <Check
               label="저녁 9시 기록 알림"
-              description="끄기 / 켜기"
+              description="내가 편한 때에 일기를 쓰도록 도와줘요."
               checked={state.notifications}
               onChange={(value) => patch({ notifications: value })}
             />
-            {cards(1)}
-            {button("알림 적용", 33)}
+            <p className="muted-note">일기를 쉬어도 불이익은 없어요.</p>
+            <Button onClick={() => go(33)}>설정 저장</Button>
           </>
         );
       case 35:
         return (
           <>
             <Check
-              label="일기 원본과 기억 연결"
+              label="기억 회상 허용"
+              description="동의를 끄면 저장된 회상도 지워져요."
               checked={state.memoryAllowed}
               onChange={(value) => patch({ memoryAllowed: value })}
             />
             <Check
-              label="AI 처리 동의"
+              label="AI 경험 추천"
+              description="일기 카테고리를 AI가 추천해요."
               checked={state.aiAllowed}
               onChange={(value) => patch({ aiAllowed: value })}
             />
-            {cards(2)}
-            {button("동의 설정 저장", 33)}
+            <Button onClick={() => go(33)}>설정 저장</Button>
           </>
         );
       case 36:
         return (
           <>
-            {art()}
-            {cards()}
+            <div className="category-guide">
+              <strong>AI가 잠깐 쉬고 있어요.</strong>
+              <p>오늘의 경험은 직접 골라도 괜찮아요!</p>
+            </div>
             {categoryChoices()}
-            {button("카테고리 직접 선택", 11)}
+            <Button disabled={!category} onClick={saveDiary}>이 경험으로 일기 저장</Button>
           </>
         );
       case 37:
+        return (
+          <>
+            <div className="reward-celebrate">
+              <span className="eyebrow">오늘의 기록 완료 ✨</span>
+              <h2>오늘도 한 페이지를 채웠어요!</h2>
+              <Art kind="bear" height={190} />
+              <p>오늘의 먹이는 이미 받았지만, 일기는 얼마든지 쓸 수 있어요.</p>
+            </div>
+            <Button onClick={() => go(7)}>일기장으로 돌아가기</Button>
+          </>
+        );
       case 38:
         return (
           <>
-            {art()}
-            {cards()}
-            {page === 38 ? (
-              <Button onClick={newDiary}>첫 일기 쓰기</Button>
-            ) : (
-              button("일기 보관함으로", 7)
-            )}
+            <div className="empty-note">
+              <span aria-hidden="true">📖</span>
+              <strong>아직 작성한 일기가 없어요.</strong>
+              <small>첫 번째 하루를 기록하면 달력에 도장이 남아요.</small>
+            </div>
+            <Button onClick={newDiary}>첫 일기 쓰기</Button>
           </>
         );
       case 39:
