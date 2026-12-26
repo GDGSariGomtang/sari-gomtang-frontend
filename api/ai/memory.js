@@ -8,7 +8,7 @@ export default {
     const bearName = data?.bearName;
     if (typeof bearName !== "string" || !bearName.trim() || bearName.length > 30 ||
         !diary || typeof diary.id !== "string" || typeof diary.date !== "string" ||
-        !/^\\d{4}-\\d{2}-\\d{2}$/.test(diary.date) ||
+        !/^\d{4}-\d{2}-\d{2}$/.test(diary.date) ||
         typeof diary.content !== "string" || !diary.content.trim() ||
         diary.content.length > 5000 || !categories.includes(diary.category)) {
       return json(400, { error: "기억 생성에 필요한 일기 정보가 올바르지 않아요." });
