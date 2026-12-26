@@ -618,29 +618,31 @@ function App() {
       case 5:
         return (
           <>
-            {art()}
-            <Card title={page === 4 ? "내 별명" : "곰 이름"}>
+            <Art kind="bear" height={242} />
+            <div className="name-form">
+              <label className="field-label" htmlFor="nickname-input">
+                {page === 4 ? "어떻게 불러드릴까요?" : "곰에게 이름을 지어주세요"}
+              </label>
               <input
+                id="nickname-input"
                 key={page}
                 ref={page === 5 ? bearNameInputRef : undefined}
                 className="field"
-                aria-label={page === 4 ? "별명" : "곰 이름"}
-                placeholder={page === 4 ? "예: 해솔" : "예: 곰순이"}
+                placeholder={page === 4 ? "예: 해솔" : "예: 몽실이"}
                 value={page === 4 ? nickname : state.bearName}
-                onChange={(e) =>
+                onChange={(event) =>
                   page === 4
-                    ? setNickname(e.target.value)
-                    : patch({ bearName: e.target.value })
+                    ? setNickname(event.target.value)
+                    : patch({ bearName: event.target.value })
                 }
                 maxLength={20}
               />
-              <span className="card-copy">
+              <p className="muted-note">
                 {page === 4
-                  ? "사용자 이름이에요. 곰 이름은 다음 화면에서 정해요."
-                  : "홈에 표시될 곰 이름이에요. 비워두면 몽실이로 시작해요."}
-              </span>
-            </Card>
-            {cards(1)}
+                  ? "별명은 나중에 바꿀 수 있어요."
+                  : "언제든 이름을 바꿀 수 있어요."}
+              </p>
+            </div>
             <Button
               onClick={() => {
                 if (page === 4) {
@@ -651,7 +653,7 @@ function App() {
                 }
               }}
             >
-              {page === 4 ? "다음" : state.bearName.trim() ? bearName + "와 시작하기" : "몽실이로 시작하기"}
+              {page === 4 ? "다음" : "함께 시작하기"}
             </Button>
           </>
         );
@@ -722,39 +724,38 @@ function App() {
       case 11:
         return (
           <>
-            <Card
-              green
-              title={category
-                ? (page === 10 && category === recommendedCategory ? "AI 추천 · " : "내가 선택한 경험 · ") + category
-                : "오늘의 경험을 선택해 주세요"}
-            >
-              {page === 10
-                ? "오늘의 가장 큰 순간을 골랐어요. 다르게 느꼈다면 바꿔도 돼요."
-                : "가장 마음에 남는 경험 하나를 골라 주세요."}
-            </Card>
+            <div className="category-guide">
+              <span className="eyebrow">{page === 10 ? "✦ AI가 추천한 오늘의 경험" : "오늘의 경험"}</span>
+              <strong>{category ? category + " · " + experienceMeaning[category] : "가장 기억에 남는 순간은?"}</strong>
+              <p>오늘의 마음에 가장 가까운 도장을 선택해 주세요.</p>
+            </div>
             {categoryChoices()}
-            <div className="hint-pill">✦ 기쁨도 속상함도 모두 성장의 재료가 돼요.</div>
-            <Button disabled={!category} onClick={saveDiary}>
-              {category ? category + "로 일기 저장" : "경험 선택 후 저장"}
-            </Button>
+            <Button disabled={!category} onClick={saveDiary}>일기 저장하기</Button>
+            <p className="muted-note center-note">AI 추천은 언제든 직접 바꿀 수 있어요.</p>
           </>
         );
       case 12:
-      case 16:
         return (
           <>
-            <div className="reward">
-              {lastFood && <FoodIcon kind={lastFood.kind} />}
-              {rewardCategory && <Stamp category={rewardCategory} size={40} />}
-              <strong>
-                {lastFood ? lastFood.category + " " + lastFood.kind + " · 1개" : "오늘의 작은 선물"}
-              </strong>
+            <div className="reward-celebrate">
+              <span className="eyebrow">오늘의 기록 완료 ✨</span>
+              <h2>작은 선물이 도착했어요!</h2>
+              <div className="reward-food">
+                {lastFood ? (
+                  <FoodIcon kind={lastFood.kind} category={lastFood.category} size={96} />
+                ) : (
+                  <Art kind="egg" height={96} />
+                )}
+              </div>
+              <strong>{lastFood ? lastFood.category + " " + lastFood.kind + " ×1" : "오늘의 작은 선물"}</strong>
+              <p>오늘의 마음이 {bearName}에게 전해질 거예요.</p>
             </div>
-            <Art kind="bear" height={205} />
-            <div className="hint-pill">🎁 오늘의 첫 기록을 축하해요. 다음 기록도 자유롭게 남겨요!</div>
-            {button(screen!.action!, defaultNext[page])}
+            <Button onClick={() => go(17)}>먹이 주러 가기</Button>
+            <Button secondary onClick={() => go(7)}>일기장으로 돌아가기</Button>
           </>
         );
+      case 16:
+        return renderFood();
       case 13:
         return (
           <>
@@ -828,24 +829,25 @@ function App() {
       case 19:
         return (
           <>
-            {art()}
+            <Art kind={state.growth >= 21 ? "human" : "bear"} height={227} />
+            <div className="growth-explainer">
+              <strong>한 입씩, 사람에 가까워져요</strong>
+              <p>일기를 쓰고 받은 먹이를 줄 때마다 {bearName}이(가) 한 단계씩 자라요.</p>
+            </div>
             <Growth value={state.growth} />
-            <div className="stage-list">
+            <div className="stage-list" aria-label="곰의 성장 단계">
               {[0, 4, 9, 15, 21].map((value) => (
                 <div
                   key={value}
-                  className={
-                    "stage " + (state.growth >= value ? "reached" : "")
-                  }
+                  className={"stage " + (state.growth >= value ? "reached" : "")}
                 >
                   <strong>{value}개</strong>
                   {stageName(value)}
                 </div>
               ))}
             </div>
-            {cards()}
-            {button("우리 곰으로", 6)}
-            {state.growth >= 21 && button("인간으로 진화", 20, true)}
+            <Button onClick={() => go(6)}>우리 곰 보러 가기</Button>
+            {state.growth >= 21 && button("기억 들으러 가기", 22, true)}
           </>
         );
       case 20:
