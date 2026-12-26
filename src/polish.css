@@ -421,3 +421,17 @@ textarea.field { min-height:180px; }
   .phone .stamp-choice {padding:7px 0;}
   .phone .category-hint {font-size:10px;}
 }
+
+/* Deployment QA: keep the whole growth illustration in its frame.
+   Presenter tools are available only through the opt-in demoTools URL. */
+.hero-art { display:block; background:#f3dcb7; }
+.hero-art .stage-scene { height:214px; box-shadow:none; border-radius:20px; }
+.hero-art .stage-scene svg { display:block; width:100%; height:100%; }
+.hero-art-note {max-width:calc(100% - 25px); white-space:normal; line-height:1.4;}
+.diary-actions {display:flex; flex-direction:column; gap:8px;}
+.diary-actions .cta {min-height:48px;}
+.workspace:has(.preview) {justify-content:center;}
+@media (min-width:671px) {
+ .workspace:has(.preview) .phone {margin-left:0;}
+ .workspace:has(.preview) .preview {position:sticky;top:18px;}
+}
